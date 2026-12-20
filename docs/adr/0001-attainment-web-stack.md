@@ -26,6 +26,8 @@ Construir un monolito modular en TypeScript estricto. Organizar el código por c
 
 ## Entornos
 
+El [ADR 0002](0002-perfiles-de-despliegue.md) amplía esta decisión y distingue el uso local personal del alojamiento compartido en un servidor propio.
+
 | Componente | ChatGPT Sites | Servidor propio |
 | --- | --- | --- |
 | Ejecución | Cloudflare Worker con entrada fetch | Node.js con Docker Compose |
