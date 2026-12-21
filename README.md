@@ -1,6 +1,6 @@
 # Attainment
 
-Aplicación de estudio y preparación de exámenes. La versión de escritorio está implementada. La versión web ya permite crear y listar categorías mediante la API. La interfaz sigue en diseño.
+Aplicación de estudio y preparación de exámenes. La versión de escritorio está implementada. La versión web tiene una [interfaz inicial en React](web/) y una API para crear y listar categorías.
 
 | Directorio | Responsabilidad |
 | --- | --- |
@@ -43,7 +43,9 @@ npm test
 npm run start:local
 ```
 
-El primer control valida TypeScript estricto. El script de pruebas empaqueta el Worker antes de que Vitest compruebe los casos de uso, la compilación para navegador, SQLite temporal y D1 en Miniflare. El simulador necesita abrir puertos locales.
+El primer control valida TypeScript estricto en el servidor y en el navegador. El script de pruebas empaqueta el Worker antes de que Vitest compruebe los casos de uso, la compilación para navegador, SQLite temporal y D1 en Miniflare. El simulador necesita abrir puertos locales.
+
+Para abrir la interfaz en desarrollo, ejecuta `npm run dev:web` en otra terminal desde la raíz y visita <http://127.0.0.1:5173/>. Con `npm run build:web` puedes generar la versión de producción en `web/dist/`.
 
 En otra terminal, crea y consulta una categoría.
 

@@ -19,6 +19,7 @@
     "api",
     "infrastructure",
     "hosts",
-    "test"
+    "test",
+    "web/vite.config.ts"
   ]
 }
