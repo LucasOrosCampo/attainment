@@ -1,36 +1,48 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, createRoute, Link } from "@tanstack/react-router";
-import { Telescope } from "lucide-react";
+import { createRootRouteWithContext, createRoute, lazyRouteComponent, Link } from "@tanstack/react-router";
+import { AppLayout } from "@/components/app-layout";
 import { Button } from "@/components/ui/button";
+import { design, home, sections, settings } from "@/navigation";
+import { Home } from "@/pages/home";
+import { SectionPage } from "@/pages/section";
+import { Settings } from "@/pages/settings";
+import { PreferencesProvider } from "@/preferences";
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  component: () => <PreferencesProvider><AppLayout /></PreferencesProvider>,
   notFoundComponent: NotFound,
 });
 
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/",
+  path: home.path,
   component: Home,
 });
 
-export const routeTree = rootRoute.addChildren([homeRoute]);
+const sectionRoutes = sections.map(section => createRoute({
+  getParentRoute: () => rootRoute,
+  path: section.path,
+  component: () => <SectionPage section={section} />,
+}));
 
-function Home() {
-  return (
-    <main className="flex min-h-dvh items-center justify-center gap-3 p-6">
-      <Telescope aria-hidden="true" className="size-10 text-primary sm:size-14" strokeWidth={1.6} />
-      <h1 className="text-4xl font-semibold tracking-tight sm:text-6xl">Attainment</h1>
-    </main>
-  );
-}
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: settings.path,
+  component: Settings,
+});
+
+const designRoutes = import.meta.env.DEV ? [createRoute({
+  getParentRoute: () => rootRoute,
+  path: design.path,
+  component: lazyRouteComponent(() => import("@/pages/design-system")),
+})] : [];
+
+export const routeTree = rootRoute.addChildren([homeRoute, ...sectionRoutes, settingsRoute, ...designRoutes]);
 
 function NotFound() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-5 p-6 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight">Página no encontrada</h1>
-      <Button asChild>
-        <Link to="/">Volver al inicio</Link>
-      </Button>
-    </main>
+    <div className="py-16 text-center">
+      <Button asChild><Link to="/">Volver al inicio</Link></Button>
+    </div>
   );
 }

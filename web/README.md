@@ -13,10 +13,26 @@ La portada funciona por sí sola. Para probar la API durante el desarrollo, ejec
 
 Si cambias el puerto de la API, define el mismo valor de `PORT` en ambas terminales antes de arrancar cada proceso. Por ejemplo, en Bash ejecuta `PORT=3100 npm run start:local` en una terminal y `PORT=3100 npm run dev:web` en la otra. Vite sigue escuchando en el puerto 5173. Puedes consultar <http://127.0.0.1:5173/api/categories>.
 
+## Navegación y apariencia
+
+En [Inicio](../docs/design/inicio.jpg) puedes abrir las secciones desde la barra lateral o los accesos rápidos. Por debajo de 64 rem, la barra se convierte en un [menú táctil](../docs/design/menu-tablet.jpg) y la [portada](../docs/design/movil.jpg) se adapta al ancho disponible. Biblioteca, Plan de estudio, Tarjetas, Exámenes y Progreso tienen rutas propias y muestran «Próximamente» hasta que se conecten sus datos.
+
+Abre el [buscador de secciones](../docs/design/busqueda.png) con la lupa, `Ctrl+K` o `⌘+K`. Puedes escribir sin tildes, desplazarte con las flechas, abrir una sección con Intro y cerrar con Escape.
+
+En Ajustes puedes elegir el tema claro, oscuro o del sistema y la barra lateral compacta. Las preferencias se guardan en el navegador cuando `localStorage` está disponible.
+
+## Sistema de diseño
+
+Con `npm run dev:web`, abre [Sistema de diseño](http://127.0.0.1:5173/design-system) en el menú. Esta galería solo está disponible en desarrollo. Utiliza los [componentes compartidos](src/components/ui/) y las variables de [index.css](src/index.css). DM Sans y Newsreader se sirven localmente.
+
+- [Tema claro](../docs/design/sistema-claro.png) · Deja el campo Nombre vacío y mueve el foco para ver el mensaje de validación.
+- [Tema oscuro](../docs/design/sistema-oscuro.png) · Escribe un nombre y cambia el tema con el botón de la cabecera.
+
 ## Estructura
 
 - [main.tsx](src/main.tsx) comparte un único `QueryClient` entre React Query y el contexto de TanStack Router.
-- [routes.tsx](src/routes.tsx) declara la ruta inicial y la página para rutas desconocidas. El árbol de rutas se define en código.
+- [navigation.ts](src/navigation.ts) reúne las rutas, etiquetas e iconos que comparten el menú, el buscador y la portada.
+- [routes.tsx](src/routes.tsx) monta las páginas dentro de [AppLayout](src/components/app-layout.tsx) y gestiona las rutas desconocidas.
 - [index.css](src/index.css) configura Tailwind CSS y las variables de tema de shadcn/ui. [components.json](components.json) define los alias para añadir componentes desde `web/`. El alias `@/` apunta a `web/src/`.
 
 ## Acceso a datos
