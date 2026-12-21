@@ -2,11 +2,13 @@ import { expect, test } from "vitest";
 import { createApi } from "@attainment/api";
 
 test("category responses omit internal fields even if a use case returns them", async () => {
-  const category = { id: crypto.randomUUID(), name: "Medicina" };
+  const category = { id: crypto.randomUUID(), name: "Medicina", icon: "book", color: "teal" } as const;
   const internal = { ...category, ownerId: "private" };
   const api = createApi({
     resolveCurrentUser: async () => internal.ownerId,
     createCategory: async () => ({ category: internal }),
+    updateCategory: async () => ({ category: internal }),
+    deleteCategory: async () => true,
     listCategories: async () => [internal],
   });
 

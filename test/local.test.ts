@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
@@ -62,5 +63,68 @@ test("local verifies Host and Origin, validates JSON and isolates concurrent wri
   const created = categoryDto.parse(await send(201, '{"name":" A "}', { host, origin }, "application/json; charset=utf-8"));
   expect(created.name).toBe("A");
   expect(await send(409, '{"name":"A"}')).toEqual({ error: "Duplicate category" });
-  expect(categoryList.parse(await send(200))).toEqual([created, { id: expect.any(String), name: "Z" }]);
+  expect(categoryList.parse(await send(200))).toEqual([created, { id: expect.any(String), name: "Z", color: "teal", icon: "book" }]);
+});
+
+test("local categories keep their style on restart and support safe edits and deletes", async ({ onTestFinished }) => {
+  const directory = await mkdtemp(join(tmpdir(), "attainment-library-"));
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  const { identify } = localConfig({});
+  let db = await openDatabase(directory);
+  onTestFinished(() => db.close());
+  let api = composeApi(db, identify);
+  const host = "127.0.0.1:3000";
+  const origin = "http://" + host;
+  const url = origin + "/api/categories";
+  function send(method: string, id = "", data?: unknown, caller = origin) {
+    return api.request(id ? url + "/" + id : url, {
+      method, headers: { host, origin: caller, "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+  }
+  const first = { name: "Física", color: "blue", icon: "atom" };
+  const { id } = categoryDto.parse(await (await send("POST", "", first)).json());
+  const second = { name: "Química", color: "green", icon: "flask" };
+  expect((await send("POST", "", second)).status).toBe(201);
+  expect((await send("PUT", id, second)).status).toBe(409);
+  expect((await send("PUT", id, first, "https://other.test")).status).toBe(401);
+  expect((await send("DELETE", id, undefined, "https://other.test")).status).toBe(401);
+  for (const invalid of [{ color: "#123" }, { icon: "unknown" }, { ownerId: "other" }, { name: " " }]) {
+    expect((await send("PUT", id, { ...first, ...invalid })).status).toBe(400);
+    expect((await send("POST", "", { ...first, ...invalid })).status).toBe(400);
+  }
+  expect(await (await send("PUT", id, first)).json()).toEqual({ id, ...first });
+  const edited = { name: "Anatomía", color: "rose", icon: "heart" };
+  expect(await (await send("PUT", id, { ...edited, name: " Anatomía " })).json()).toEqual({ id, ...edited });
+  db.close();
+  db = await openDatabase(directory);
+  api = composeApi(db, identify);
+  expect(await (await send("GET")).json()).toEqual([{ id, ...edited }, { id: expect.any(String), ...second }]);
+  expect((await send("DELETE", id)).status).toBe(204);
+  expect((await send("DELETE", id)).status).toBe(404);
+  expect((await send("PUT", id, edited)).status).toBe(404);
+  expect(await (await send("GET")).json()).toEqual([{ id: expect.any(String), ...second }]);
+});
+
+test("upgrading a local library preserves category IDs, names and ownership", async ({ onTestFinished }) => {
+  const directory = await mkdtemp(join(tmpdir(), "attainment-upgrade-"));
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  const migrations = "infrastructure/persistence/migrations";
+  const { entries } = JSON.parse(await readFile(join(migrations, "meta/_journal.json"), "utf8"));
+  const initial = await readFile(join(migrations, entries[0].tag + ".sql"), "utf8");
+  const legacy = new DatabaseSync(join(directory, "attainment.db"));
+  const id = crypto.randomUUID();
+  try {
+    legacy.exec(initial);
+    legacy.exec("CREATE TABLE __drizzle_migrations (id INTEGER PRIMARY KEY, hash TEXT NOT NULL, created_at INTEGER)");
+    legacy.prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('initial', ?)").run(entries[0].when);
+    legacy.exec("INSERT INTO users VALUES ('u1', 'local', 'owner')");
+    legacy.prepare("INSERT INTO categories VALUES (?, 'u1', 'Medicina')").run(id);
+  } finally {
+    legacy.close();
+  }
+  const db = await openDatabase(directory);
+  onTestFinished(db.close);
+  expect(await db.categories.listByName("u1")).toEqual([{ id, name: "Medicina", icon: "book", color: "teal" }]);
+  expect(await db.categories.listByName("u2")).toEqual([]);
 });

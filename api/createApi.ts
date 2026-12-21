@@ -1,16 +1,19 @@
 import { Hono } from "hono";
-import { categoryDto, createCategoryRequest } from "@attainment/contracts/categories";
-import type { createCategory, listCategories } from "@attainment/core/categories";
+import { categoryDto, createCategoryRequest, updateCategoryRequest } from "@attainment/contracts/categories";
+import type { createCategory, deleteCategory, updateCategory, listCategories } from "@attainment/core/categories";
 import { validateJson } from "./validateJson.ts";
 
 interface Dependencies {
   resolveCurrentUser(request: Request): Promise<string | null>;
   createCategory: ReturnType<typeof createCategory>;
+  updateCategory: ReturnType<typeof updateCategory>;
+  deleteCategory: ReturnType<typeof deleteCategory>;
   listCategories: ReturnType<typeof listCategories>;
 }
 
 const categoryResponse = categoryDto.strip();
 const categoryListResponse = categoryResponse.array();
+const validateUpdate = validateJson(updateCategoryRequest, "Invalid category");
 const validateCategory = validateJson(createCategoryRequest, "Invalid category");
 
 export function createApi(deps: Dependencies) {
@@ -30,11 +33,24 @@ export function createApi(deps: Dependencies) {
   });
 
   app.post("/api/categories", validateCategory, async c => {
-    const { name } = c.req.valid("json");
-    const result = await deps.createCategory(c.get("ownerId"), name);
+    const result = await deps.createCategory(c.get("ownerId"), c.req.valid("json"));
     if (result.error === "duplicate") return c.json({ error: "Duplicate category" }, 409);
     if (result.error === "invalid") return c.json({ error: "Invalid category" }, 400);
     return c.json(categoryResponse.parse(result.category), 201);
+  });
+
+  app.put("/api/categories/:id", validateUpdate, async c => {
+    const result = await deps.updateCategory(c.get("ownerId"), c.req.param("id"), c.req.valid("json"));
+    if (result.error === "missing") return c.json({ error: "Category not found" }, 404);
+    if (result.error === "duplicate") return c.json({ error: "Duplicate category" }, 409);
+    if (result.error === "invalid") return c.json({ error: "Invalid category" }, 400);
+    return c.json(categoryResponse.parse(result.category));
+  });
+
+  app.delete("/api/categories/:id", async c => {
+    const deleted = await deps.deleteCategory(c.get("ownerId"), c.req.param("id"));
+    if (!deleted) return c.json({ error: "Category not found" }, 404);
+    return c.body(null, 204);
   });
   return app;
 }

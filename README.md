@@ -1,6 +1,6 @@
 # Attainment
 
-Aplicación de estudio y preparación de exámenes. La versión de escritorio está implementada. La versión web tiene una [interfaz inicial en React](web/) y una API para crear y listar categorías.
+Aplicación de estudio y preparación de exámenes. La versión de escritorio está implementada. En la [biblioteca web](web/) puedes crear, buscar, editar y eliminar categorías con iconos y colores.
 
 | Directorio | Responsabilidad |
 | --- | --- |
@@ -32,7 +32,22 @@ Los perfiles local, cloud y Sites comparten la API HTTP. En el modo autónomo, e
 - [ADR 0002 · Perfiles de despliegue](docs/adr/0002-perfiles-de-despliegue.md)
 - [ADR 0003 · Composición por perfil y ejecución autónoma](docs/adr/0003-composicion-por-perfil.md)
 
-### Instalar y probar
+### Probar la biblioteca en tu ordenador
+
+Con Node.js 24, ejecuta desde la raíz del repositorio
+
+```sh
+npm ci
+npm run local
+```
+
+Abre <http://127.0.0.1:3000/biblioteca>. El comando compila la interfaz y sirve la web y la API en el mismo puerto. Después puedes usar `npm run start:local` para volver a abrir la versión compilada. Repite `npm run local` si has cambiado el código de la web.
+
+La biblioteca empieza vacía en una instalación nueva. El host aplica las migraciones al arrancar. Las categorías anteriores conservan su identificador, nombre y propietario y reciben un icono de libro verde azulado.
+
+[Ver la biblioteca](docs/library/categorias.png) · [Editar una categoría](docs/library/editar.png)
+
+### Desarrollo y pruebas
 
 Usa Node.js 24 y npm desde la raíz del repositorio. Los workspaces comparten un único lockfile. Node ejecuta TypeScript ESM directamente.
 

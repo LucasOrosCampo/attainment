@@ -2,13 +2,14 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, createRoute, lazyRouteComponent, Link } from "@tanstack/react-router";
 import { AppLayout } from "@/components/app-layout";
 import { Button } from "@/components/ui/button";
-import { design, home, sections, settings } from "@/navigation";
+import type { CategoryClient } from "@/lib/categories";
+import { design, home, library, settings, upcoming } from "@/navigation";
 import { Home } from "@/pages/home";
 import { SectionPage } from "@/pages/section";
 import { Settings } from "@/pages/settings";
 import { PreferencesProvider } from "@/preferences";
 
-const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient; categories: CategoryClient }>()({
   component: () => <PreferencesProvider><AppLayout /></PreferencesProvider>,
   notFoundComponent: NotFound,
 });
@@ -19,7 +20,13 @@ const homeRoute = createRoute({
   component: Home,
 });
 
-const sectionRoutes = sections.map(section => createRoute({
+const libraryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: library.path,
+  component: lazyRouteComponent(() => import("@/pages/library")),
+});
+
+const sectionRoutes = upcoming.map(section => createRoute({
   getParentRoute: () => rootRoute,
   path: section.path,
   component: () => <SectionPage section={section} />,
@@ -37,7 +44,7 @@ const designRoutes = import.meta.env.DEV ? [createRoute({
   component: lazyRouteComponent(() => import("@/pages/design-system")),
 })] : [];
 
-export const routeTree = rootRoute.addChildren([homeRoute, ...sectionRoutes, settingsRoute, ...designRoutes]);
+export const routeTree = rootRoute.addChildren([homeRoute, libraryRoute, ...sectionRoutes, settingsRoute, ...designRoutes]);
 
 function NotFound() {
   return (

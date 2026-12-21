@@ -7,8 +7,6 @@ export const home = { path: "/", label: "Inicio", icon: House } as const;
 
 export const library = {
   path: "/biblioteca", label: "Biblioteca", icon: BookOpen, tone: "teal",
-  heading: "Organiza tus materiales",
-  description: "Aquí encontrarás las categorías y los materiales que guardes.",
 } as const;
 
 export const planner = {
@@ -42,7 +40,8 @@ export const practice = [
 export const settings = { path: "/ajustes", label: "Ajustes", icon: Settings2 } as const;
 export const design = { path: "/design-system", label: "Sistema de diseño", icon: Palette } as const;
 
-export const sections = [library, planner, ...practice] as const;
+export const upcoming = [planner, ...practice] as const;
+export const sections = [library, ...upcoming] as const;
 export type Section = typeof sections[number];
 
 export const navigation = [

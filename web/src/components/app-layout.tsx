@@ -56,6 +56,7 @@ export function AppLayout() {
     function shortcut(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        if (document.querySelector("main dialog[open]")) return;
         menu.current?.close();
         search.current?.showModal();
         search.current?.querySelector("input")?.focus();

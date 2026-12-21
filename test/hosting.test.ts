@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { expect, test } from "vitest";
+import { categoryDto } from "@attainment/contracts/categories";
 import { composeApi } from "@attainment/hosts";
 import { cloudIdentity } from "@attainment/infrastructure/oidc";
 import { openDatabase } from "@attainment/infrastructure/sqlite";
@@ -17,6 +18,26 @@ function options(headers: Record<string, string>, name?: string) {
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({ name }),
   };
+}
+
+async function checkMutations(
+  request: (target: string, init: { method?: string; headers: Record<string, string>; body?: string }) => Promise<{ status: number; json(): Promise<unknown> }>,
+  first: Record<string, string>, second: Record<string, string>,
+) {
+  function write(method: string, headers: Record<string, string>, name?: string) {
+    return request(url + "/" + id, {
+      method, headers: { ...headers, "Content-Type": "application/json" },
+      body: name && JSON.stringify({ name, icon: "brain", color: "rose" }),
+    });
+  }
+  const created = await request(url, options(first, "Temporal"));
+  expect(created.status).toBe(201);
+  const { id } = categoryDto.parse(await created.json());
+  expect((await write("PUT", second, "Medicina")).status).toBe(404);
+  expect((await write("DELETE", second)).status).toBe(404);
+  expect((await write("PUT", first, "Medicina")).status).toBe(409);
+  expect((await write("PUT", first, "Anatomía")).status).toBe(200);
+  expect((await write("DELETE", first)).status).toBe(204);
 }
 
 async function checkOwners(send: Send, first: Record<string, string>, second: Record<string, string>) {
@@ -47,7 +68,9 @@ test.each(["ES256", "RS256"])("cloud verifies %s and persists data across restar
     const api = composeApi(db, identify);
     const send: Send = async (headers, name) => api.request(url, options(headers, name));
     const first = await token("a");
-    await checkOwners(send, first, await token("b"));
+    const second = await token("b");
+    await checkOwners(send, first, second);
+    await checkMutations(async (target, init) => api.request(target, init), first, second);
     expect((await send(await token("a", "another-api"))).status).toBe(401);
     expect((await send(await token(""))).status).toBe(401);
     expect((await send(await token("a", "attainment", "5m", "https://other.test"))).status).toBe(401);
@@ -84,6 +107,10 @@ test("Sites requires the platform identity and isolates D1 rows", async () => {
       async (headers, name) => worker.dispatchFetch(url, options(headers, name)),
       { "oai-authenticated-user-id": "a" },
       { "oai-authenticated-user-id": "b" },
+    );
+    await checkMutations(
+      async (target, init) => worker.dispatchFetch(target, init),
+      { "oai-authenticated-user-id": "a" }, { "oai-authenticated-user-id": "b" },
     );
   } finally {
     await worker.dispose();
