@@ -6,10 +6,13 @@
     "node": ">=24"
   },
   "scripts": {
+    "dev:web": "npm run dev -w @attainment/web",
+    "build:web": "npm run build -w @attainment/web",
+    "preview:web": "npm run preview -w @attainment/web",
     "start:local": "node hosts/local/index.ts",
     "start:cloud": "node hosts/cloud/index.ts",
     "build:sites": "node deploy/sites/build-sites.mjs",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && npm run check -w @attainment/web",
     "test": "vitest run",
     "pretest": "npm run build:sites",
     "db:generate": "drizzle-kit generate --config infrastructure/persistence/drizzle.config.ts"
@@ -25,6 +28,7 @@
     "jose": "^6.3.1"
   },
   "workspaces": [
+    "web",
     "core",
     "contracts",
     "api",
