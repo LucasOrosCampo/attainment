@@ -29,7 +29,11 @@ export function AppLayout() {
   const menu = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLDialogElement>(null);
   const main = useRef<HTMLElement>(null);
-  const path = useMatches({ select: matches => matches.at(-1)?.routeId });
+  const path = useMatches({
+    select: matches => matches.some(match => match._notFound || match.status === "notFound")
+      ? undefined
+      : matches.at(-1)?.routeId,
+  });
   const previousPath = useRef(path);
   const title = destinations.find(item => item.path === path)?.label ?? "Página no encontrada";
   const themeLabel = dark ? "Activar modo claro" : "Activar modo oscuro";
@@ -80,17 +84,14 @@ export function AppLayout() {
       </dialog>
       <SearchDialog dialog={search} />
       <div className="min-w-0 flex-1">
-        <div className="mx-auto max-w-[1240px] px-5 pb-12 sm:px-9 lg:px-11 xl:px-14">
-          <header className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-8 pt-4 pb-6 lg:pt-11 lg:pb-8">
+        <div className="mx-auto max-w-[1240px] px-5 pb-12 sm:px-9 lg:grid lg:grid-cols-[1fr_auto] lg:gap-x-2 lg:px-11 lg:pt-11 xl:px-14">
+          <header className="flex items-center justify-between gap-2 pt-4 pb-8 lg:col-start-2 lg:row-start-1 lg:z-10 lg:self-center lg:py-0">
             <div className="flex items-center gap-2 lg:hidden">
               <Button size="icon" variant="ghost" className="-ml-3" aria-label="Abrir menú"
                 aria-haspopup="dialog" onClick={() => menu.current?.showModal()}><Menu /></Button>
               <Brand />
             </div>
-            <div className="col-span-2 row-start-2 lg:col-span-1 lg:row-start-1">
-              {path === "/" ? <Greeting /> : <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>}
-            </div>
-            <div className="col-start-2 row-start-1 flex items-center gap-1 sm:gap-3">
+            <div className="flex items-center gap-1 sm:gap-3">
               <Button variant="outline" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k"
                 onClick={() => search.current?.showModal()} aria-label="Buscar secciones"
                 className="size-11 border-transparent bg-transparent px-0 font-normal text-muted-foreground sm:w-60 sm:justify-start sm:border-border sm:bg-card sm:px-3">
@@ -104,8 +105,14 @@ export function AppLayout() {
               </Button>
             </div>
           </header>
-          <main ref={main} id="contenido" tabIndex={-1} className="outline-none">
-            <Outlet />
+          <main ref={main} id="contenido" tabIndex={-1}
+            className="scroll-mt-4 outline-none lg:col-span-full lg:row-start-1 lg:row-end-3 lg:grid lg:grid-cols-subgrid lg:grid-rows-subgrid">
+            <div className="lg:self-center">
+              {path === "/" ? <Greeting /> : <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>}
+            </div>
+            <div className="pt-6 lg:col-span-full lg:pt-8">
+              <Outlet />
+            </div>
           </main>
         </div>
       </div>

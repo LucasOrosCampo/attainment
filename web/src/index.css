@@ -44,7 +44,7 @@
   --accent: #dff3ee;
   --destructive: #b3343e;
   --border: #dfe7e7;
-  --input: #c9d6d6;
+  --input: #809394;
 }
 
 .dark {
@@ -59,7 +59,7 @@
   --accent: #143f3c;
   --destructive: #ff9a9e;
   --border: #2e4248;
-  --input: #476168;
+  --input: #607b82;
 }
 
 @layer base {
