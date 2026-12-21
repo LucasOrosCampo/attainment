@@ -1,5 +1,8 @@
-# Interfaz web de Attainment
+# Interfaz web
 
-La aplicación React se compilará con Vite. Los tres perfiles de despliegue usarán la misma interfaz y llamarán a la [API](../api/) mediante rutas relativas como `/api/categories`. Así, el navegador podrá utilizar el origen desde el que se cargó la aplicación.
+La aplicación React se compilará con Vite. Las vistas y los formularios conservarán su estado de presentación. El [host](../hosts/) elegirá cómo acceder a los casos de uso mediante una interfaz común.
 
-El perfil local del [ADR 0002](../docs/adr/0002-perfiles-de-despliegue.md) requiere que Node.js esté en ejecución en el equipo. Para estudiar sin servidor desde un iPad habría que añadir el arranque sin conexión, la ejecución local de las reglas de estudio y la persistencia en el navegador.
+- En local, cloud y Sites, el cliente HTTP usará rutas relativas como `/api/categories` bajo el mismo origen.
+- En modo autónomo, el cliente invocará [los casos de uso](../core/) en el navegador y recibirá los mismos [datos de salida](../contracts/).
+
+El punto de entrada autónomo se ocupará del arranque sin conexión. La interfaz compartida debe poder renderizarse sin importar los controladores de Hono ni las dependencias de Node.js.
