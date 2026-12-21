@@ -9,7 +9,9 @@ El workspace `@attainment/web` usa React, Vite y TypeScript estricto. Instala la
 | `npm run build:web` | Comprobación de tipos del cliente y compilación en `web/dist/` |
 | `npm run preview:web` | Vista previa local de los archivos compilados |
 
-La portada funciona por sí sola. Para probar la API durante el desarrollo, ejecuta `npm run start:local` en otra terminal. Vite reenvía `/api/*` a `http://127.0.0.1:3000` y comprueba el host y el origen antes de adaptar las cabeceras a la API local. Puedes consultar <http://127.0.0.1:5173/api/categories>. El proxy solo se activa en desarrollo.
+La portada funciona por sí sola. Para probar la API durante el desarrollo, ejecuta `npm run start:local` en otra terminal. Vite comprueba el host y el origen antes de reenviar `/api/*` a la API local, que por defecto escucha en `http://127.0.0.1:3000`. El proxy solo se activa en desarrollo.
+
+Si cambias el puerto de la API, define el mismo valor de `PORT` en ambas terminales antes de arrancar cada proceso. Por ejemplo, en Bash ejecuta `PORT=3100 npm run start:local` en una terminal y `PORT=3100 npm run dev:web` en la otra. Vite sigue escuchando en el puerto 5173. Puedes consultar <http://127.0.0.1:5173/api/categories>.
 
 ## Estructura
 
