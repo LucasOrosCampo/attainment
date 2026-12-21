@@ -1,15 +1,15 @@
 # Infraestructura
 
-Los adaptadores implementarán las interfaces que consume [core](../core/). Cada [host](../hosts/) importará únicamente las implementaciones necesarias para su entorno.
+Los [repositorios Drizzle](persistence/repositories.ts) implementan las interfaces de [core](../core/). Cada host importa los adaptadores por separado mediante las exportaciones de `@attainment/infrastructure`.
 
-## Persistencia
+## Persistencia y migraciones
 
-- [SQLite](persistence/sqlite/) abrirá la base de datos en la ruta suministrada por el host local o cloud.
-- [D1](persistence/d1/) recibirá la conexión del Worker de Sites.
-- [IndexedDB](persistence/indexeddb/) gestionará los datos y las actualizaciones de esquema en el navegador.
+[SQLite](persistence/sqlite/) abre `attainment.db`, activa las claves foráneas y aplica las migraciones al arrancar. [D1](persistence/d1/) recibe el binding del Worker. Ambos usan el mismo esquema y las mismas consultas. Los índices únicos cubren proveedor y sujeto en usuarios, y propietario y nombre en categorías. Las inserciones usan esos índices para resolver conflictos concurrentes.
 
-El esquema de Drizzle y las migraciones SQL compatibles con SQLite y D1 se compartirán en `persistence/`. Cada adaptador deberá verificar las migraciones y las escrituras atómicas en su motor.
+Para cambiar el esquema, edita [schema/index.ts](persistence/schema/index.ts) y ejecuta `npm run db:generate` desde la raíz. Revisa el SQL y los metadatos de [migrations/](persistence/migrations/). Conserva los archivos anteriores. Ejecuta `npm test` con ambos motores antes de publicar. Para D1 prepara las migraciones con [build:sites](../deploy/).
+
+El adaptador de [IndexedDB](persistence/indexeddb/) queda pendiente para el navegador.
 
 ## Identidad
 
-El adaptador [local](authentication/local/) representa a un propietario del dispositivo. El de [OIDC](authentication/oidc/) valida el token del servidor propio y el de [Sites](authentication/sites/) utiliza la identidad autenticada por la plataforma. Los casos de uso recibirán un identificador interno de usuario.
+El adaptador [local](authentication/local/) comprueba Host y Origin. [OIDC](authentication/oidc/) valida el JWT con las claves del emisor. [Sites](authentication/sites/) presupone una cabecera protegida por la plataforma. Los [hosts](../hosts/) seleccionan un único adaptador por perfil.

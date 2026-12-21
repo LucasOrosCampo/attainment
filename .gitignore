@@ -6,3 +6,14 @@ riderModule.iml
 /_ReSharper.Caches/
 /desktop/_ReSharper.Caches/
 .idea/
+node_modules/
+dist/
+data/
+.env*
+.openai/hosting.json
+*.db
+*.db-*
+*.sqlite*
+.wrangler/
+.dev.vars*
+coverage/

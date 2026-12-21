@@ -1,5 +1,5 @@
 # Contratos de intercambio
 
-Aquí se definirán los DTO y esquemas Zod que comparten la [interfaz](../web/) y la [API](../api/). El acceso directo desde el navegador podrá utilizar los mismos tipos de entrada y salida.
+El módulo `@attainment/contracts/categories` exporta los esquemas Zod `createCategoryRequest`, `categoryDto` y `categoryList` y sus tipos inferidos `CreateCategoryRequest`, `CategoryDto` y `CategoryList`. Cada elemento de la lista contiene únicamente un UUID en `id` y el texto `name`.
 
-Por ejemplo, la solicitud para recalcular un calendario puede incluir la fecha del examen y las horas disponibles. El propietario se obtiene de la identidad del perfil. Las reglas que determinan si el plan es viable pertenecen al [dominio](../core/).
+La [API](../api/) valida las entradas con estos esquemas. La futura [interfaz](../web/) podrá validar las respuestas con el mismo paquete, que solo depende de Zod.

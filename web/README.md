@@ -6,3 +6,5 @@ La aplicación React se compilará con Vite. Las vistas y los formularios conser
 - En modo autónomo, el cliente invocará [los casos de uso](../core/) en el navegador y recibirá los mismos [datos de salida](../contracts/).
 
 El punto de entrada autónomo se ocupará del arranque sin conexión. La interfaz compartida debe poder renderizarse sin importar los controladores de Hono ni las dependencias de Node.js.
+
+La API de categorías se ejecuta desde la [raíz del repositorio](../README.md#instalar-y-probar). Este directorio queda reservado para la interfaz.

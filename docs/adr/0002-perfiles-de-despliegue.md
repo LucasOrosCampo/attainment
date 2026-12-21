@@ -2,7 +2,7 @@
 
 **Fecha** 20 de diciembre de 2026
 
-**Estado** Decisión inicial. Implementación y despliegues reales pendientes.
+**Estado** Base de API validada localmente. Despliegues reales pendientes.
 
 **Alcance** Amplía los entornos del [ADR 0001](0001-attainment-web-stack.md).
 
@@ -37,3 +37,5 @@ Se mantiene la exportación prevista en el ADR 0001. Al importar en otra instala
 La primera comprobación de infraestructura crea y lista categorías. Verificar persistencia al reiniciar, rechazo de peticiones anónimas en los perfiles compartidos y aislamiento entre propietarios incluso cuando usan el mismo nombre de categoría. Las pruebas locales usan claves de prueba y D1 simulado.
 
 Antes de publicar, probar el proveedor de identidad real en la nube y la autenticación y las migraciones en Sites. El flujo de planificación del ADR 0001 sigue siendo la primera prueba funcional completa y debe funcionar en los tres perfiles. Si se requieren varias réplicas en la nube, revisar el almacenamiento y las operaciones atómicas antes de escalar.
+
+[Instrucciones para ejecutar la API](../../README.md#instalar-y-probar)

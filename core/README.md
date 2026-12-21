@@ -1,8 +1,8 @@
 # Dominio y aplicación
 
-El código se organizará por capacidades de negocio. Los primeros módulos previstos son planificación (`planning/`) y evaluación (`assessment/`). Cada módulo tendrá dos capas.
+Cada capacidad agrupa las reglas de dominio y los casos de uso que necesitan esas reglas.
 
-- `domain/` contendrá entidades, objetos de valor y reglas de negocio.
-- `application/` contendrá casos de uso, sus manejadores y las interfaces que necesiten para acceder a los datos.
+- [Categorías](categories/application/) expone `createCategory` y `listCategories`. El [dominio](categories/domain/category.ts) elimina espacios exteriores y exige de 1 a 100 caracteres. El repositorio limita el listado al propietario, ordena por nombre y detecta duplicados al insertar.
+- [Identidad](identity/application/) expone `resolveUser`. Si la identidad es nueva, intenta insertarla y lee el ID definitivo incluso si otra petición la registró primero.
 
-Por ejemplo, al recalcular un calendario, el caso de uso recupera el plan mediante una interfaz de repositorio y el dominio calcula las sesiones. El [host](../hosts/) proporciona la implementación del repositorio. La regla de cálculo debe poder probarse sin React, Hono, Drizzle ni acceso al navegador.
+Los [hosts](../hosts/) inyectan los repositorios. Los casos de uso devuelven datos y errores independientes de HTTP. Las [pruebas unitarias](../test/core.test.ts) muestran cómo ejecutarlos directamente sin servidor ni base de datos.

@@ -2,7 +2,7 @@
 
 **Fecha** 21 de diciembre de 2026
 
-**Estado** Estructura acordada. Implementación y validación pendientes.
+**Estado** Composición de la API de categorías validada localmente en tres perfiles. Perfil autónomo pendiente.
 
 ## Contexto
 
