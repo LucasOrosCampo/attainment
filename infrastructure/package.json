@@ -1,0 +1,19 @@
+{
+  "name": "@attainment/infrastructure",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./sqlite": "./persistence/sqlite/index.ts",
+    "./d1": "./persistence/d1/index.ts",
+    "./local": "./authentication/local/index.ts",
+    "./oidc": "./authentication/oidc/index.ts",
+    "./sites": "./authentication/sites/index.ts"
+  },
+  "dependencies": {
+    "@attainment/core": "0.0.0",
+    "@libsql/client": "^0.18.0",
+    "drizzle-orm": "^0.45.4",
+    "jose": "^6.3.1"
+  }
+}

@@ -4,6 +4,8 @@
 **Estado** Selección inicial, pendiente de validar con un despliegue de prueba  
 **Alcance** Nueva aplicación web. La aplicación de escritorio en C# y XAML queda fuera de esta decisión.
 
+El [ADR 0003](0003-composicion-por-perfil.md) amplía esta decisión con la composición por perfil y la ejecución autónoma en el navegador.
+
 ## Contexto
 
 La primera versión permitirá definir un objetivo de estudio, planificar sesiones y evaluar el progreso mediante exámenes. Más adelante podrá incorporar exploración de temas y seguimiento de competencias.

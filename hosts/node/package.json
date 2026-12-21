@@ -1,0 +1,13 @@
+{
+  "name": "@attainment/node",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "dependencies": {
+    "@attainment/hosts": "0.0.0",
+    "@attainment/infrastructure": "0.0.0",
+    "@hono/node-server": "^2.1.13",
+    "zod": "^4.6.7"
+  }
+}

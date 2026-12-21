@@ -1,0 +1,12 @@
+{
+  "name": "@attainment/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./createApi.ts",
+  "dependencies": {
+    "@attainment/contracts": "0.0.0",
+    "@attainment/core": "0.0.0",
+    "hono": "^5.0.3"
+  }
+}

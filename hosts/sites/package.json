@@ -1,0 +1,10 @@
+{
+  "name": "@attainment/sites",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@attainment/hosts": "0.0.0",
+    "@attainment/infrastructure": "0.0.0"
+  }
+}

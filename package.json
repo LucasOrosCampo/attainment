@@ -1,0 +1,35 @@
+{
+  "name": "attainment-web",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start:local": "node hosts/local/index.ts",
+    "start:cloud": "node hosts/cloud/index.ts",
+    "build:sites": "node deploy/sites/build-sites.mjs",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "pretest": "npm run build:sites",
+    "db:generate": "drizzle-kit generate --config infrastructure/persistence/drizzle.config.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^24.19.5",
+    "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
+    "miniflare": "^5.20261216.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "jose": "^6.3.1"
+  },
+  "workspaces": [
+    "core",
+    "contracts",
+    "api",
+    "infrastructure",
+    "hosts",
+    "hosts/*"
+  ]
+}

@@ -1,0 +1,91 @@
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { expect, test } from "vitest";
+import { composeApi } from "@attainment/hosts";
+import { cloudIdentity } from "@attainment/infrastructure/oidc";
+import { openDatabase } from "@attainment/infrastructure/sqlite";
+
+const url = "https://example.test/api/categories";
+type Send = (headers: Record<string, string>, name?: string) => Promise<{ status: number; json(): Promise<unknown> }>;
+
+function options(headers: Record<string, string>, name?: string) {
+  return name === undefined ? { headers } : {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  };
+}
+
+async function checkOwners(send: Send, first: Record<string, string>, second: Record<string, string>) {
+  expect((await send({})).status).toBe(401);
+  expect((await send({}, "Anonymous")).status).toBe(401);
+  const created = await send(first, "Medicina");
+  expect(created.status).toBe(201);
+  expect(await (await send(first)).json()).toEqual([await created.json()]);
+  expect(await (await send(second)).json()).toEqual([]);
+  expect((await send(second, "Medicina")).status).toBe(201);
+  expect((await send(first, "Medicina")).status).toBe(409);
+}
+
+test.each(["ES256", "RS256"])("cloud verifies %s and persists data across restarts", async alg => {
+  const directory = await mkdtemp(join(tmpdir(), "attainment-"));
+  const issuer = "https://issuer.test";
+  const { privateKey, publicKey } = await generateKeyPair(alg);
+  const keys = createLocalJWKSet({ keys: [await exportJWK(publicKey)] });
+  const identify = cloudIdentity(issuer, "attainment", keys);
+  async function token(sub: string, audience = "attainment", expiration = "5m", provider = issuer) {
+    const jwt = await new SignJWT({}).setProtectedHeader({ alg })
+      .setIssuer(provider).setAudience(audience).setSubject(sub).setExpirationTime(expiration).sign(privateKey);
+    return { authorization: "Bearer " + jwt };
+  }
+
+  let db = await openDatabase(directory);
+  try {
+    const api = composeApi(db, identify);
+    const send: Send = async (headers, name) => api.request(url, options(headers, name));
+    const first = await token("a");
+    await checkOwners(send, first, await token("b"));
+    expect((await send(await token("a", "another-api"))).status).toBe(401);
+    expect((await send(await token(""))).status).toBe(401);
+    expect((await send(await token("a", "attainment", "5m", "https://other.test"))).status).toBe(401);
+    expect((await send(await token("a", "attainment", "-1m"))).status).toBe(401);
+    expect((await send({ authorization: "Bearer malformed" })).status).toBe(401);
+    expect((await send({ "oai-authenticated-user-id": "a" })).status).toBe(401);
+    db.close();
+    db = await openDatabase(directory);
+    const response = await composeApi(db, identify).request(url, options(first));
+    expect(await response.json()).toMatchObject([{ name: "Medicina" }]);
+  } finally {
+    db.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("Sites requires the platform identity and isolates D1 rows", async () => {
+  const worker = new Miniflare(convertV4MiniflareOptions({
+    modules: true, scriptPath: "dist/server/index.js", d1Databases: ["DB"],
+    compatibilityDate: "2026-01-01",
+  }));
+  try {
+    const db = await worker.getD1Database("DB");
+    for (const file of (await readdir("dist/drizzle")).filter(f => f.endsWith(".sql")).sort()) {
+      const sql = await readFile(join("dist/drizzle", file), "utf8");
+      await db.batch(sql.split("--> statement-breakpoint").map(statement => db.prepare(statement.trim())));
+    }
+    const identity = { "oai-authenticated-user-id": "concurrent" };
+    const responses = await Promise.all([1, 2, 3].map(() =>
+      worker.dispatchFetch(url, options(identity, "Shared"))));
+    expect(responses.map(r => r.status).sort()).toEqual([201, 409, 409]);
+    expect(await db.prepare("SELECT count(*) AS n FROM users").first("n")).toBe(1);
+    await checkOwners(
+      async (headers, name) => worker.dispatchFetch(url, options(headers, name)),
+      { "oai-authenticated-user-id": "a" },
+      { "oai-authenticated-user-id": "b" },
+    );
+  } finally {
+    await worker.dispose();
+  }
+}, 15000);

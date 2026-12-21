@@ -6,6 +6,8 @@
 
 **Alcance** Amplía los entornos del [ADR 0001](0001-attainment-web-stack.md).
 
+El [ADR 0003](0003-composicion-por-perfil.md) amplía esta decisión con la composición por perfil y la ejecución autónoma en el navegador.
+
 ## Contexto
 
 Una persona debe poder ejecutar Attainment en su ordenador y conservar sus materiales y progreso. El mantenedor también quiere ofrecer una instancia compartida en infraestructura propia y poder publicar en ChatGPT Sites. Los tres perfiles se distribuyen desde la misma base de código abierta.
@@ -36,4 +38,4 @@ La primera comprobación de infraestructura crea y lista categorías. Verificar 
 
 Antes de publicar, probar el proveedor de identidad real en la nube y la autenticación y las migraciones en Sites. El flujo de planificación del ADR 0001 sigue siendo la primera prueba funcional completa y debe funcionar en los tres perfiles. Si se requieren varias réplicas en la nube, revisar el almacenamiento y las operaciones atómicas antes de escalar.
 
-[Instrucciones para ejecutar la API](../../web/README.md)
+[Instrucciones para ejecutar la API](../../README.md#instalar-y-probar)

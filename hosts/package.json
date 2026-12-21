@@ -1,0 +1,11 @@
+{
+  "name": "@attainment/hosts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./compose.ts",
+  "dependencies": {
+    "@attainment/api": "0.0.0",
+    "@attainment/core": "0.0.0"
+  }
+}
