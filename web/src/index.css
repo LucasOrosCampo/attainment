@@ -1,61 +1,107 @@
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/newsreader";
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", Georgia, serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-foreground: var(--primary);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --color-ring: var(--primary);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: #fafafa;
-  --foreground: #171717;
-  --card: white;
-  --card-foreground: var(--foreground);
-  --popover: white;
-  --popover-foreground: var(--foreground);
-  --primary: #0f766e;
-  --primary-foreground: white;
-  --secondary: #f5f5f5;
-  --secondary-foreground: #262626;
-  --muted: var(--secondary);
-  --muted-foreground: #525252;
-  --accent: #ccfbf1;
-  --accent-foreground: #134e4a;
-  --destructive: #b91c1c;
-  --border: #e5e5e5;
-  --input: #d4d4d4;
-  --ring: var(--primary);
+  --radius: 0.875rem;
+  --background: #f7f9f9;
+  --foreground: #172e33;
+  --card: #ffffff;
+  --primary: #08766b;
+  --primary-foreground: #ffffff;
+  --muted: #eff3f3;
+  --muted-foreground: #586d72;
+  --accent: #dff3ee;
+  --destructive: #b3343e;
+  --border: #dfe7e7;
+  --input: #c9d6d6;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #101b20;
+  --foreground: #eef6f5;
+  --card: #19282e;
+  --primary: #77dfca;
+  --primary-foreground: #0a3936;
+  --muted: #24373d;
+  --muted-foreground: #a7babe;
+  --accent: #143f3c;
+  --destructive: #ff9a9e;
+  --border: #2e4248;
+  --input: #476168;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
-
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  button:enabled {
+    cursor: pointer;
+  }
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
+
+@layer components {
+  .library-banner {
+    background: linear-gradient(90deg, #0c4549 0%, transparent 36%),
+      url("./assets/observatory.svg") right center / auto 100% no-repeat #0c4549;
+  }
+  @container (width < 940px) {
+    .library-banner {
+      background-image: linear-gradient(90deg, #0c4549 5%, #0c4549dd 33%, transparent 64%),
+        url("./assets/observatory.svg");
+      background-position: center, 82% center;
+    }
+  }
+  @container (width < 650px) {
+    .library-banner {
+      background: linear-gradient(to top, transparent 10rem, #0c4549 14rem),
+        url("./assets/observatory.svg") 79% bottom / auto 14rem no-repeat #0c4549;
+    }
   }
 }
