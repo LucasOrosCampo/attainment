@@ -1,6 +1,8 @@
 # API HTTP
 
-[createApi](createApi.ts) recibe la función de identificación y los casos de uso que construyen los [hosts](../hosts/). El middleware resuelve el usuario interno. Ambas rutas devuelven JSON con `Cache-Control: private, no-store` y responden 401 si falla la identificación.
+Los [hosts](../hosts/compose.ts) combinan la autenticación del perfil y la búsqueda o creación del usuario interno en `resolveCurrentUser(request)`. [createApi](createApi.ts) recibe esta función y los casos de uso de categorías. Ambas rutas devuelven JSON con `Cache-Control: private, no-store` y responden 401 si falla la identificación.
+
+[validateJson](validateJson.ts) exige `application/json` y valida el cuerpo con Zod. Cada ruta puede especificar su mensaje de error 400 y leer los datos tipados con `c.req.valid("json")`.
 
 | Ruta | Resultado | Errores de entrada |
 | --- | --- | --- |

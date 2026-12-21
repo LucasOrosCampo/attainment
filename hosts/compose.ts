@@ -8,9 +8,12 @@ export function composeApi(
   repositories: { users: UserRepository; categories: CategoryRepository },
   identify: Identify,
 ) {
+  const resolveIdentity = resolveUser(repositories.users);
   return createApi({
-    identify,
-    resolveUser: resolveUser(repositories.users),
+    async resolveCurrentUser(request) {
+      const identity = await identify(request);
+      return identity ? resolveIdentity(identity) : null;
+    },
     createCategory: createCategory(repositories.categories),
     listCategories: listCategories(repositories.categories),
   });

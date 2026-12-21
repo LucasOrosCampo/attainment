@@ -53,11 +53,13 @@ test("local verifies Host and Origin, validates JSON and isolates concurrent wri
   expect(await send(401, undefined, { host: "other.test", origin })).toEqual({ error: "Unauthorized" });
   await send(401, "{}", { host, origin: "https://other.test" });
   expect(await send(415, "{}", { host, origin }, "text/plain")).toEqual({ error: "Expected JSON" });
+  expect(await send(415, '{"name":"X"}', { host, origin }, "application/problem+json"))
+    .toEqual({ error: "Expected JSON" });
   for (const body of ["{", "{}", '{"name":"  "}', '{"name":"X","ownerId":"other"}',
     JSON.stringify({ name: "x".repeat(101) })]) {
     expect(await send(400, body)).toEqual({ error: "Invalid category" });
   }
-  const created = categoryDto.parse(await send(201, '{"name":" A "}'));
+  const created = categoryDto.parse(await send(201, '{"name":" A "}', { host, origin }, "application/json; charset=utf-8"));
   expect(created.name).toBe("A");
   expect(await send(409, '{"name":"A"}')).toEqual({ error: "Duplicate category" });
   expect(categoryList.parse(await send(200))).toEqual([created, { id: expect.any(String), name: "Z" }]);
