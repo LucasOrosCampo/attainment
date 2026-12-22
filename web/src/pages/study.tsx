@@ -1,3 +1,4 @@
+import { Cards } from "@/components/study/cards";
 import { Documents } from "@/components/documents/documents";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams, useRouter } from "@tanstack/react-router";
@@ -123,6 +124,7 @@ function StudyPage({ categoryId, unitId }: { categoryId: string; unitId?: string
                     </p>
                   </section>
                   <Documents categoryId={categoryId} unitId={unit.id} />
+                  <Cards key={unit.id} location={{ categoryId, unitId: unit.id }} title={unit.title} />
                   <nav className="flex flex-wrap gap-3" aria-label="Recorrer unidades">
                     {[-1, 1].map(offset => {
                       const adjacent = units[index + offset];

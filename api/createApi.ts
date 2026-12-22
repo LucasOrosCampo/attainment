@@ -1,3 +1,5 @@
+import { cardRoutes } from "./cards.ts";
+import type { cardActions } from "@attainment/core/cards";
 import { documentRoutes } from "./documents.ts";
 import type { documentActions } from "@attainment/core/documents";
 import { unitRoutes } from "./units.ts";
@@ -13,6 +15,7 @@ import { modelDto } from "@attainment/contracts/ai";
 interface Dependencies {
   ai?: AiProvider;
   resolveCurrentUser(request: Request): Promise<string | null>;
+  cards?: ReturnType<typeof cardActions>;
   documents?: ReturnType<typeof documentActions>;
   units: ReturnType<typeof unitActions>;
   createCategory: ReturnType<typeof createCategory>;
@@ -67,5 +70,6 @@ export function createApi(deps: Dependencies) {
   });
   app.route("/api/categories/:categoryId/units", unitRoutes(deps.units));
   app.route("/api/categories/:categoryId/units/:unitId/documents", documentRoutes(deps.documents));
+  if (deps.cards) app.route("/api/categories/:categoryId/units/:unitId/cards", cardRoutes(deps.cards));
   return app;
 }
