@@ -8,6 +8,8 @@ Los [repositorios Drizzle](persistence/repositories.ts) implementan las interfac
 
 En Node, las aperturas simultáneas del mismo archivo comparten la migración en curso dentro del proceso. Entre procesos, una transacción de escritura de SQLite reserva el archivo antes de consultar el historial de Drizzle y registra las migraciones junto con los cambios de esquema. El tiempo máximo de espera por un bloqueo de SQLite es de cinco segundos.
 
+Cuando Drizzle reconstruye una tabla con referencias entrantes, SQLite necesita permitir su eliminación temporal. El migrador desactiva las claves foráneas en su conexión antes de abrir la transacción y ejecuta `PRAGMA foreign_key_check` antes de confirmar los cambios. Si hay referencias inválidas, revierte la migración y el historial. Las claves foráneas se reactivan al terminar, incluso si falla la migración.
+
 Para cambiar el esquema, edita [schema/index.ts](persistence/schema/index.ts) y ejecuta `npm run db:generate` desde la raíz. Revisa el SQL y los metadatos de [migrations/](persistence/migrations/). Conserva los archivos anteriores. Ejecuta `npm test` con ambos motores antes de publicar. Para D1 prepara las migraciones con [build:sites](../deploy/).
 
 El adaptador de [IndexedDB](persistence/indexeddb/) queda pendiente para el navegador.
