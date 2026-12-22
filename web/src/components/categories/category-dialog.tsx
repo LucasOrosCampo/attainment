@@ -8,6 +8,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DuplicateCategory, MissingCategory, type CategoryClient } from "@/lib/categories";
+import { applyCategoryChange, categoryKey } from "@/lib/category-cache";
 import { cn } from "@/lib/utils";
 import { colors, icons } from "./appearance";
 
@@ -27,30 +28,33 @@ export function CategoryDialog({ action, client, onClose }: Props) {
   const deleting = action.kind === "delete";
   const current = action.kind === "create" ? undefined : action.category;
   const title = deleting ? "Eliminar categoría" : current ? "Editar categoría" : "Nueva categoría";
-  const { register, handleSubmit, setError, clearErrors, watch, formState: { errors } } = useForm<UpdateCategoryRequest>({
+  const { register, handleSubmit, setError, setFocus, clearErrors, watch, formState: { errors } } = useForm<UpdateCategoryRequest>({
     defaultValues: {
       name: current?.name ?? "", color: current?.color ?? "teal", icon: current?.icon ?? "book",
     },
   });
   const color = watch("color");
   const icon = watch("icon");
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["categories"] });
   const mutation = useMutation({
     mutationFn: async (details: UpdateCategoryRequest) => {
-      if (action.kind === "delete") await client.remove(action.category.id);
-      else if (action.kind === "edit") await client.update(action.category.id, details);
-      else await client.create(details);
+      if (action.kind === "delete") {
+        await client.remove(action.category.id);
+        return { deletedId: action.category.id };
+      }
+      const saved = action.kind === "edit"
+        ? await client.update(action.category.id, details)
+        : await client.create(details);
+      return { saved };
     },
-    async onSuccess() {
-      await refresh();
-      dialog.current?.close();
+    async onSuccess(change) {
+      await applyCategoryChange(queryClient, change);
       onClose(true);
     },
     onError(error) {
       if (error instanceof DuplicateCategory) {
-        setError("name", { message: "Ya tienes una categoría con este nombre." }, { shouldFocus: true });
+        setError("name", { message: "Ya tienes una categoría con este nombre." });
       }
-      if (error instanceof MissingCategory) void refresh();
+      if (error instanceof MissingCategory) void queryClient.invalidateQueries({ queryKey: categoryKey });
     },
   });
 
@@ -61,10 +65,14 @@ export function CategoryDialog({ action, client, onClose }: Props) {
     return () => element.close();
   }, [deleting]);
 
+  useLayoutEffect(() => {
+    if (errors.name && !mutation.isPending) setFocus("name");
+  }, [errors.name, mutation.isPending, setFocus]);
+
   const submit = handleSubmit(values => {
     const parsed = updateCategoryRequest.safeParse(values);
     if (!parsed.success) {
-      setError("name", { message: "Escribe un nombre de entre 1 y 100 caracteres." }, { shouldFocus: true });
+      setError("name", { message: "Escribe un nombre de entre 1 y 100 caracteres." });
       return;
     }
     mutation.mutate(parsed.data);

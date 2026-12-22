@@ -1,3 +1,5 @@
+import { fork } from "node:child_process";
+import { once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
@@ -106,7 +108,17 @@ test("local categories keep their style on restart and support safe edits and de
   expect(await (await send("GET")).json()).toEqual([{ id: expect.any(String), ...second }]);
 });
 
-test("upgrading a local library preserves category IDs, names and ownership", async ({ onTestFinished }) => {
+test("concurrent opens of a new local library initialize one schema", async ({ onTestFinished }) => {
+  const directory = await mkdtemp(join(tmpdir(), "attainment-new-"));
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  const connections = await Promise.all([openDatabase(directory), openDatabase(directory)]);
+  for (const db of connections) {
+    onTestFinished(db.close);
+    expect(await db.categories.listByName("u1")).toEqual([]);
+  }
+});
+
+test("two Node processes upgrade a local library once and preserve ownership", async ({ onTestFinished }) => {
   const directory = await mkdtemp(join(tmpdir(), "attainment-upgrade-"));
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
   const migrations = "infrastructure/persistence/migrations";
@@ -123,8 +135,26 @@ test("upgrading a local library preserves category IDs, names and ownership", as
   } finally {
     legacy.close();
   }
+  const child = new URL("./fixtures/open-library.ts", import.meta.url);
+  const processes = [fork(child, [directory], { execArgv: [] }), fork(child, [directory], { execArgv: [] })];
+  try {
+    const exits = processes.map(proc => once(proc, "exit"));
+    await Promise.all(processes.map(proc => once(proc, "message")));
+    for (const proc of processes) proc.send("open");
+    expect(await Promise.all(exits)).toEqual([[0, null], [0, null]]);
+  } finally {
+    for (const proc of processes) if (proc.exitCode === null) proc.kill();
+  }
+
+  const check = new DatabaseSync(join(directory, "attainment.db"), { readOnly: true });
+  try {
+    const rows = check.prepare("SELECT created_at FROM __drizzle_migrations ORDER BY created_at").all();
+    expect(rows.map(row => row.created_at)).toEqual(entries.map((entry: { when: number }) => entry.when));
+  } finally {
+    check.close();
+  }
   const db = await openDatabase(directory);
   onTestFinished(db.close);
   expect(await db.categories.listByName("u1")).toEqual([{ id, name: "Medicina", icon: "book", color: "teal" }]);
   expect(await db.categories.listByName("u2")).toEqual([]);
-});
+}, 15000);

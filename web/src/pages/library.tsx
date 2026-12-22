@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, FolderOpen, Pencil, Plus, Search, Trash2 } from "lucide-react";
@@ -7,6 +7,7 @@ import { CategoryDialog, type CategoryAction } from "@/components/categories/cat
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { categoryKey } from "@/lib/category-cache";
 import { library } from "@/navigation";
 
 function normalize(value: string) {
@@ -18,12 +19,20 @@ export default function Library() {
   const [action, setAction] = useState<CategoryAction | null>(null);
   const [filter, setFilter] = useState("");
   const create = useRef<HTMLButtonElement>(null);
+  const focusCreate = useRef(false);
   const categories = useQuery({
-    queryKey: ["categories"],
+    queryKey: categoryKey,
     queryFn: ({ signal }) => client.list(signal),
     retry: false,
   });
   const items = categories.data ?? [];
+  useLayoutEffect(() => {
+    if (!action && focusCreate.current) {
+      create.current?.focus();
+      focusCreate.current = false;
+    }
+  }, [action]);
+
   const term = normalize(filter);
   const matches = items.filter(item => normalize(item.name).includes(term));
   const newCategory = (
@@ -43,7 +52,7 @@ export default function Library() {
           <Button variant="outline" disabled={categories.isFetching} onClick={() => categories.refetch()}>Reintentar</Button>
         </Card>
       )}
-      {categories.isSuccess && !items.length && (
+      {categories.data?.length === 0 && (
         <Card className="flex flex-col items-center py-16 text-center">
           <span className="mb-6 grid size-20 place-items-center rounded-3xl bg-accent text-primary">
             <FolderOpen size={40} strokeWidth={1.6} aria-hidden="true" />
@@ -94,11 +103,9 @@ export default function Library() {
         </>
       )}
       {action && <CategoryDialog client={client} action={action} onClose={saved => {
+        focusCreate.current = saved;
+        if (saved) setFilter("");
         setAction(null);
-        if (saved) {
-          setFilter("");
-          create.current?.focus();
-        }
       }} />}
     </section>
   );
