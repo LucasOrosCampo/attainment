@@ -10,5 +10,8 @@
     "./units": "./units/application/index.ts",
     "./categories": "./categories/application/index.ts",
     "./identity": "./identity/application/index.ts"
+  },
+  "dependencies": {
+    "ts-fsrs": "6.0.1"
   }
 }

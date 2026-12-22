@@ -1,7 +1,7 @@
 import type { CardRepository } from "@attainment/core/cards";
 import type { DocumentScope } from "@attainment/core/documents";
 import { and, eq, exists, inArray, sql } from "drizzle-orm";
-import { cards, documents } from "./schema/index.ts";
+import { cards, categories, units, documents } from "./schema/index.ts";
 import { parent, ready, type StudyDb } from "./study.ts";
 
 export function cardRepository(db: StudyDb): CardRepository {
@@ -10,6 +10,32 @@ export function cardRepository(db: StudyDb): CardRepository {
   }
 
   return {
+    async decks(ownerId) {
+      return db.select({
+        category: categories.name, categoryId: categories.id, title: units.title, unitId: units.id,
+        total: sql<number>`count(*)`,
+        due: sql<number>`sum(case when suspended = 0 and coalesce(json_extract(progress, '$.current.due'), 0) <= ${Date.now()} then 1 else 0 end)`,
+      }).from(cards).innerJoin(units, eq(units.id, cards.unitId))
+        .innerJoin(categories, eq(categories.id, units.categoryId)).where(eq(categories.ownerId, ownerId))
+        .groupBy(units.id).orderBy(categories.name, units.position);
+    },
+    async manual(scope, input) {
+      await db.run(sql`
+        INSERT INTO cards (id, unit_id, document, front, back, page, quote)
+        SELECT ${input.id}, ${scope.unitId}, '', ${input.front}, ${input.back}, 0, ''
+        WHERE ${exists(parent(db, scope))} ON CONFLICT(id) DO NOTHING
+      `);
+      const saved = await db.select().from(cards).where(and(owned(scope), eq(cards.id, input.id))).get();
+      return saved && !saved.page && saved.front === input.front && saved.back === input.back ? saved : null;
+    },
+    async find(scope, id) {
+      return await db.select().from(cards).where(and(owned(scope), eq(cards.id, id))).get() ?? null;
+    },
+    async update(scope, { id, version, progress, front, back, suspended }) {
+      const [saved] = await db.update(cards).set({ front, back, progress, version, suspended })
+        .where(and(owned(scope), eq(cards.id, id), eq(cards.version, version - 1))).returning();
+      return saved ?? null;
+    },
     async list(scope) {
       if (!await parent(db, scope).get()) return null;
       return db.select().from(cards).where(owned(scope)).orderBy(sql`rowid`);
