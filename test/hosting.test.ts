@@ -50,6 +50,18 @@ async function checkMutations(
   expect((await units("PUT", second, "/" + a.id, { title: "X" })).status).toBe(404);
   expect((await units("DELETE", second, "/" + a.id)).status).toBe(404);
   const c = unitDto.parse(await (await units("POST", first, "", { title: "C" })).json());
+  // Studying existing material and creating cards manually need no provider, including on D1.
+  const cards = "/" + a.id + "/cards";
+  const exams = "/" + a.id + "/exams";
+  const card = { id: crypto.randomUUID(), front: "Pregunta", back: "Respuesta" };
+  expect((await units("POST", second, cards + "/manual", card)).status).toBe(404);
+  expect((await units("POST", first, cards + "/manual", card)).status).toBe(201);
+  expect((await units("DELETE", first, "/" + a.id)).status).toBe(409);
+  expect((await units("POST", first, cards + "/" + card.id, { action: "grade", version: 0, grade: 4 })).status).toBe(200);
+  expect(await (await units("GET", first, cards)).json()).toMatchObject([{ ...card, version: 1, reviews: 1 }]);
+  expect((await units("DELETE", first, cards + "/" + card.id)).status).toBe(204);
+  expect(await (await units("GET", first, exams)).json()).toEqual([]);
+  expect((await units("GET", second, exams)).status).toBe(404);
   const expectedIds = [a.id, b.id, c.id];
   const order = { expectedIds, ids: [b.id, a.id, c.id] };
   expect((await units("PUT", second, "/order", order)).status).toBe(404);

@@ -54,3 +54,20 @@ export const cards = sqliteTable("cards", {
   suspended: integer({ mode: "boolean" }).notNull().default(false),
   progress: text({ mode: "json" }).$type<import("@attainment/core/cards").Progress>(),
 }, table => [index("cards_unit").on(table.unitId)]);
+
+export const exams = sqliteTable("exams", {
+  id: text().primaryKey(),
+  unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "restrict" }),
+  document: text().notNull(),
+  created: integer().notNull(),
+  items: text({ mode: "json" }).$type<import("@attainment/core/exams").Question[]>().notNull(),
+  selection: text({ mode: "json" }).$type<import("@attainment/core/ai").Selection>().notNull(),
+}, table => [index("exams_unit").on(table.unitId)]);
+
+export const attempts = sqliteTable("exam_attempts", {
+  id: text().primaryKey(),
+  examId: text("exam_id").notNull().references(() => exams.id, { onDelete: "cascade" }),
+  submitted: integer().notNull(),
+  score: integer().notNull(),
+  answers: text({ mode: "json" }).$type<number[]>().notNull(),
+}, table => [index("attempts_exam").on(table.examId)]);

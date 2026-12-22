@@ -45,7 +45,7 @@ export function Review({ cards, write }: { cards: StudyCard[]; write: ReturnType
   }
   if (!session) return <Card className="flex flex-wrap items-center justify-between gap-4">
     <div>
-      <p className="font-semibold">{due.length} pendientes · {due.filter(c => !c.reviews).length} nuevas</p>
+      <p className="font-semibold">Pendientes · {due.length}<span className="ml-4">Nuevas · {due.filter(c => !c.reviews).length}</span></p>
       <p className="text-sm text-muted-foreground">{next ? status(next) : "Repetición espaciada con FSRS"}</p>
     </div>
     <div className="flex flex-wrap gap-2">
@@ -104,7 +104,7 @@ export function Review({ cards, write }: { cards: StudyCard[]; write: ReturnType
       </> : <Button onClick={() => show(true)}>Mostrar respuesta · Espacio</Button>}
     </> : <div role="status" className="space-y-3">
       <h3 className="text-xl font-semibold">Sesión completada</h3>
-      <p>{index} tarjetas repasadas</p>
+      <p>{index} {index === 1 ? "tarjeta repasada" : "tarjetas repasadas"}</p>
       {!free && <p>{ratings.map((label, i) => label + " " + grades.filter(g => g === i + 1).length).join(" · ")}</p>}
       {next && <p>{status(next)}</p>}
     </div>}
