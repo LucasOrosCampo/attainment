@@ -7,7 +7,11 @@ import { categoryDto, createCategoryRequest, updateCategoryRequest } from "@atta
 import type { createCategory, deleteCategory, updateCategory, listCategories } from "@attainment/core/categories";
 import { validateJson } from "./validateJson.ts";
 
+import type { AiProvider } from "@attainment/core/ai";
+import { modelDto } from "@attainment/contracts/ai";
+
 interface Dependencies {
+  ai?: AiProvider;
   resolveCurrentUser(request: Request): Promise<string | null>;
   documents?: ReturnType<typeof documentActions>;
   units: ReturnType<typeof unitActions>;
@@ -32,6 +36,8 @@ export function createApi(deps: Dependencies) {
     c.set("ownerId", ownerId);
     await next();
   });
+
+  app.get("/api/ai", c => c.json(modelDto.array().parse(deps.ai?.models ?? [])));
 
   app.get("/api/categories", async c => {
     const categories = await deps.listCategories(c.get("ownerId"));

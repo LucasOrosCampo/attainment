@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./ai": "./ai/index.ts",
     "./documents": "./documents/index.ts",
     "./units": "./units/index.ts",
     "./categories": "./categories/index.ts"

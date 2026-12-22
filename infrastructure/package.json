@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./ai": "./ai/index.ts",
     "./sqlite": "./persistence/sqlite/index.ts",
     "./d1": "./persistence/d1/index.ts",
     "./local": "./authentication/local/index.ts",
