@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { useRouteContext } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, FolderOpen, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { CategoryCover } from "@/components/categories/appearance";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { categoryKey } from "@/lib/category-cache";
-import { library } from "@/navigation";
+import { categoryPath, library } from "@/navigation";
 
 function normalize(value: string) {
   return value.trim().toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
@@ -78,11 +78,14 @@ export default function Library() {
           <ul className="grid gap-5 @[520px]:grid-cols-2 @[850px]:grid-cols-3">
             {matches.map(item => (
               <li key={item.id} className="min-w-0">
-                <Card className="h-full overflow-hidden p-0">
+                <Card className="relative h-full overflow-hidden p-0 transition-colors hover:border-primary">
                   <CategoryCover {...item} />
                   <div className="flex items-center gap-2 py-3 pr-3 pl-5">
-                    <h3 className="mr-auto min-w-0 text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{item.name}</h3>
-                    <div className="flex">
+                    <h3 className="mr-auto min-w-0 text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">
+                      <Link to={categoryPath} params={{ categoryId: item.id }}
+                        className="after:absolute after:inset-0 hover:text-primary">{item.name}</Link>
+                    </h3>
+                    <div className="relative flex">
                       <Button variant="ghost" size="icon" title="Editar" aria-label={"Editar " + item.name}
                         onClick={() => setAction({ kind: "edit", category: item })}><Pencil /></Button>
                       <Button variant="ghost" size="icon" title="Eliminar" aria-label={"Eliminar " + item.name}

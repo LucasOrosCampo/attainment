@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { expect, test } from "vitest";
+import { unitDto } from "@attainment/contracts/units";
 import { categoryDto } from "@attainment/contracts/categories";
 import { composeApi } from "@attainment/hosts";
 import { cloudIdentity } from "@attainment/infrastructure/oidc";
@@ -37,6 +38,36 @@ async function checkMutations(
   expect((await write("DELETE", second)).status).toBe(404);
   expect((await write("PUT", first, "Medicina")).status).toBe(409);
   expect((await write("PUT", first, "Anatomía")).status).toBe(200);
+  function units(method: string, caller: Record<string, string>, suffix = "", body?: unknown) {
+    return request(url + "/" + id + "/units" + suffix, {
+      method, headers: { ...caller, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+  }
+  const a = unitDto.parse(await (await units("POST", first, "", { title: "A" })).json());
+  const b = unitDto.parse(await (await units("POST", first, "", { title: "B" })).json());
+  expect((await units("GET", second)).status).toBe(404);
+  expect((await units("POST", second, "", { title: "X" })).status).toBe(404);
+  expect((await units("PUT", second, "/" + a.id, { title: "X" })).status).toBe(404);
+  expect((await units("DELETE", second, "/" + a.id)).status).toBe(404);
+  const c = unitDto.parse(await (await units("POST", first, "", { title: "C" })).json());
+  const expectedIds = [a.id, b.id, c.id];
+  const order = { expectedIds, ids: [b.id, a.id, c.id] };
+  expect((await units("PUT", second, "/order", order)).status).toBe(404);
+  // Two clients propose different orders based on the same read.
+  const results = await Promise.all([
+    units("PUT", first, "/order", order),
+    units("PUT", first, "/order", { expectedIds, ids: [c.id, b.id, a.id] }),
+  ]);
+  expect(results.map(result => result.status).sort()).toEqual([200, 409]);
+  const winner = results[0].status === 200 ? [b, a, c] : [c, b, a];
+  expect(await results.find(result => result.status === 200)!.json()).toEqual(winner);
+  expect(await (await units("GET", first)).json()).toMatchObject({ units: winner });
+  const retry = { expectedIds: winner.map(unit => unit.id), ids: expectedIds };
+  expect(await (await units("PUT", first, "/order", retry)).json()).toEqual([a, b, c]);
+  expect((await write("DELETE", first)).status).toBe(409);
+  expect((await units("DELETE", first, "/" + a.id)).status).toBe(204);
+  expect((await units("DELETE", first, "/" + b.id)).status).toBe(204);
+  expect((await units("DELETE", first, "/" + c.id)).status).toBe(204);
   expect((await write("DELETE", first)).status).toBe(204);
 }
 

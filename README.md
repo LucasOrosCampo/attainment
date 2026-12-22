@@ -1,6 +1,6 @@
 # Attainment
 
-Aplicación de estudio y preparación de exámenes. La versión de escritorio está implementada. En la [biblioteca web](web/) puedes crear, buscar, editar y eliminar categorías con iconos y colores.
+Aplicación de estudio y preparación de exámenes. La versión de escritorio está implementada. En la [biblioteca web](web/) puedes crear, buscar, editar y eliminar categorías con iconos y colores. Dentro de cada categoría puedes organizar las unidades de estudio y recorrerlas en el orden que elijas.
 
 | Directorio | Responsabilidad |
 | --- | --- |
@@ -43,9 +43,9 @@ npm run local
 
 Abre <http://127.0.0.1:3000/biblioteca>. El comando compila la interfaz y sirve la web y la API en el mismo puerto. Después puedes usar `npm run start:local` para volver a abrir la versión compilada. Repite `npm run local` si has cambiado el código de la web.
 
-La biblioteca empieza vacía en una instalación nueva. El host aplica las migraciones al arrancar. Las categorías anteriores conservan su identificador, nombre y propietario y reciben un icono de libro verde azulado.
+La biblioteca empieza vacía en una instalación nueva. El host aplica las migraciones al arrancar. Las categorías existentes conservan sus datos y empiezan sin unidades. Abre una categoría y elige «Nueva unidad» para añadir el primer tema.
 
-[Ver la biblioteca](docs/library/categorias.png) · [Editar una categoría](docs/library/editar.png)
+[Ver la biblioteca](docs/library/categorias.png) · [Editar una categoría](docs/library/editar.png) · [Organizar unidades](docs/units/categoria.png) · [Abrir una unidad](docs/units/unidad.png)
 
 ### Desarrollo y pruebas
 

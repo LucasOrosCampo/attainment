@@ -1,3 +1,5 @@
+import { unitRoutes } from "./units.ts";
+import type { unitActions } from "@attainment/core/units";
 import { Hono } from "hono";
 import { categoryDto, createCategoryRequest, updateCategoryRequest } from "@attainment/contracts/categories";
 import type { createCategory, deleteCategory, updateCategory, listCategories } from "@attainment/core/categories";
@@ -5,6 +7,7 @@ import { validateJson } from "./validateJson.ts";
 
 interface Dependencies {
   resolveCurrentUser(request: Request): Promise<string | null>;
+  units: ReturnType<typeof unitActions>;
   createCategory: ReturnType<typeof createCategory>;
   updateCategory: ReturnType<typeof updateCategory>;
   deleteCategory: ReturnType<typeof deleteCategory>;
@@ -49,8 +52,10 @@ export function createApi(deps: Dependencies) {
 
   app.delete("/api/categories/:id", async c => {
     const deleted = await deps.deleteCategory(c.get("ownerId"), c.req.param("id"));
+    if (deleted === "notEmpty") return c.json({ error: "Category contains units" }, 409);
     if (!deleted) return c.json({ error: "Category not found" }, 404);
     return c.body(null, 204);
   });
+  app.route("/api/categories/:categoryId/units", unitRoutes(deps.units));
   return app;
 }

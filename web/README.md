@@ -20,6 +20,18 @@ En la [biblioteca vacía](../docs/library/vacia.png), elige «Nueva categoría»
 
 [Escritorio](../docs/library/categorias.png) · [Tablet](../docs/library/tablet.png) · [Móvil](../docs/library/movil.png)
 
+### Unidades de estudio
+
+Abre una categoría y pulsa «Nueva unidad». Introduce un título de hasta 150 caracteres y, si quieres, una descripción de hasta 2000. Las unidades nuevas aparecen al final. Puedes cambiar el orden con «Subir» y «Bajar» mediante ratón, pantalla táctil o teclado. Con el teclado, usa Tab para llegar a la flecha e Intro o Espacio para mover la unidad.
+
+Abre una [unidad](../docs/units/unidad.png) para leer la descripción, editarla o pasar a la anterior o siguiente. La ruta de navegación te permite volver a la categoría o a Biblioteca. Puedes guardar la URL de una unidad aunque cambies su título o posición. La sección Documentos queda preparada para la futura importación de PDF.
+
+Las escrituras de una misma categoría se ejecutan en serie aunque cambies de página. Si otra pestaña ha cambiado la lista mientras la reordenas, la aplicación avisa y consulta el orden actual para que revises el cambio antes de repetirlo.
+
+La papelera de cada unidad pide confirmación. Solo puedes eliminar una categoría cuando esté vacía.
+
+[Categoría vacía](../docs/units/vacia.png) · [Unidades](../docs/units/categoria.png) · [Edición](../docs/units/editar.png) · [Tablet](../docs/units/tablet.png) · [Móvil](../docs/units/movil.png)
+
 ## Navegación y apariencia
 
 En [Inicio](../docs/design/inicio.jpg) puedes abrir las secciones desde la barra lateral o los accesos rápidos. Por debajo de 64 rem, la barra se convierte en un [menú táctil](../docs/design/menu-tablet.jpg) y la [portada](../docs/design/movil.jpg) se adapta al ancho disponible. Plan de estudio, Tarjetas, Exámenes y Progreso tienen rutas propias y muestran «Próximamente» hasta que se conecten sus datos.
@@ -44,7 +56,7 @@ Con `npm run dev:web`, abre [Sistema de diseño](http://127.0.0.1:5173/design-sy
 
 ## Acceso a datos
 
-La ruta de Biblioteca recibe un [cliente de categorías](src/lib/categories.ts) a través del contexto del router. TanStack Query gestiona la lista y la actualiza después de cada escritura.
+Biblioteca recibe los clientes de [categorías](src/lib/categories.ts) y [unidades](src/lib/units.ts) a través del contexto del router. Tras cada escritura confirmada, la interfaz actualiza la lista en la caché de TanStack Query y la vuelve a consultar en segundo plano.
 
 - El cliente HTTP usa rutas relativas como `/api/categories`. En local el servidor sirve también la web. Cloud requiere integrar la identidad OIDC del navegador y Sites requiere empaquetar los archivos estáticos.
 - En modo autónomo, el cliente invocará [los casos de uso](../core/) en el navegador y recibirá los mismos [datos de salida](../contracts/).

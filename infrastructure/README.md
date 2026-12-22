@@ -6,6 +6,8 @@ Los [repositorios Drizzle](persistence/repositories.ts) implementan las interfac
 
 [SQLite](persistence/sqlite/) abre `attainment.db`, activa las claves foráneas y aplica las migraciones al arrancar. [D1](persistence/d1/) recibe el binding del Worker. Ambos usan el mismo esquema y las mismas consultas. Los índices únicos cubren proveedor y sujeto en usuarios, y propietario y nombre en categorías. Las inserciones usan esos índices para resolver conflictos concurrentes.
 
+El [repositorio de unidades](persistence/units.ts) comprueba el propietario a través de la categoría. El índice por categoría y posición permite leer las unidades en orden. El mismo `UPDATE` compara la secuencia completa de identificadores en orden de posición con `expectedIds` y solo actualiza las posiciones si coinciden. La comparación funciona aunque queden huecos tras borrar unidades. La clave foránea impide borrar categorías con unidades.
+
 En Node, las aperturas simultáneas del mismo archivo comparten la migración en curso dentro del proceso. Entre procesos, una transacción de escritura de SQLite reserva el archivo antes de consultar el historial de Drizzle y registra las migraciones junto con los cambios de esquema. El tiempo máximo de espera por un bloqueo de SQLite es de cinco segundos.
 
 Cuando Drizzle reconstruye una tabla con referencias entrantes, SQLite necesita permitir su eliminación temporal. El migrador desactiva las claves foráneas en su conexión antes de abrir la transacción y ejecuta `PRAGMA foreign_key_check` antes de confirmar los cambios. Si hay referencias inválidas, revierte la migración y el historial. Las claves foráneas se reactivan al terminar, incluso si falla la migración.

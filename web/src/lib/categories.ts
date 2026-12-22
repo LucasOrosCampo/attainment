@@ -10,12 +10,14 @@ export interface CategoryClient {
 }
 
 export class DuplicateCategory extends Error {}
+export class NonEmptyCategory extends Error {}
 export class MissingCategory extends Error {}
 
 const base = "/api/categories";
 
 async function request(path: string, init: RequestInit) {
   const response = await fetch(base + path, init);
+  if (response.status === 409 && init.method === "DELETE") throw new NonEmptyCategory();
   if (response.status === 409) throw new DuplicateCategory();
   if (response.status === 404) throw new MissingCategory();
   if (!response.ok) throw new Error("Category request failed");

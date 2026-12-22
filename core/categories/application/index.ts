@@ -6,7 +6,7 @@ export interface CategoryRepository {
   /** A name conflict is scoped to the current owner. */
   insert(ownerId: string, details: CategoryDetails): Promise<Category | null>;
   update(ownerId: string, id: string, details: CategoryDetails): Promise<Category | "duplicate" | "missing">;
-  remove(ownerId: string, id: string): Promise<boolean>;
+  remove(ownerId: string, id: string): Promise<boolean | "notEmpty">;
   listByName(ownerId: string): Promise<Category[]>;
 }
 

@@ -9,6 +9,9 @@ export const library = {
   path: "/biblioteca", label: "Biblioteca", icon: BookOpen, tone: "teal",
 } as const;
 
+export const categoryPath = "/biblioteca/categorias/$categoryId";
+export const unitPath = "/biblioteca/categorias/$categoryId/unidades/$unitId";
+
 export const planner = {
   path: "/plan", label: "Plan de estudio", icon: CalendarDays, tone: "blue",
   summary: "Organiza tus sesiones",
