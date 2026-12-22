@@ -1,7 +1,8 @@
+import { Documents } from "@/components/documents/documents";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams, useRouter } from "@tanstack/react-router";
 import { useIsMutating, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Files, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Pencil, Plus } from "lucide-react";
 import type { CategoryDto } from "@attainment/contracts/categories";
 import type { UnitDto } from "@attainment/contracts/units";
 import { colors, CoverLines, icons } from "@/components/categories/appearance";
@@ -50,18 +51,6 @@ function Cover({ category, unit, number }: { category: CategoryDto; unit?: UnitD
         </h1>
       </div>
     </div>
-  );
-}
-
-function Materials() {
-  return (
-    <Card className="flex flex-col items-center gap-3 py-12 text-center">
-      <span className="grid size-14 place-items-center rounded-xl bg-accent text-primary">
-        <Files size={28} aria-hidden="true" />
-      </span>
-      <h3 className="text-lg font-semibold">Sin documentos</h3>
-      <p className="max-w-sm text-muted-foreground">Próximamente podrás añadir y consultar los PDF de esta unidad.</p>
-    </Card>
   );
 }
 
@@ -133,10 +122,7 @@ function StudyPage({ categoryId, unitId }: { categoryId: string; unitId?: string
                       {unit.description || "Esta unidad aún no tiene descripción."}
                     </p>
                   </section>
-                  <section>
-                    <h2 className="mb-4 text-xl font-semibold tracking-tight">Documentos</h2>
-                    <Materials />
-                  </section>
+                  <Documents categoryId={categoryId} unitId={unit.id} />
                   <nav className="flex flex-wrap gap-3" aria-label="Recorrer unidades">
                     {[-1, 1].map(offset => {
                       const adjacent = units[index + offset];

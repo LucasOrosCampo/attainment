@@ -43,9 +43,15 @@ npm run local
 
 Abre <http://127.0.0.1:3000/biblioteca>. El comando compila la interfaz y sirve la web y la API en el mismo puerto. Después puedes usar `npm run start:local` para volver a abrir la versión compilada. Repite `npm run local` si has cambiado el código de la web.
 
-La biblioteca empieza vacía en una instalación nueva. El host aplica las migraciones al arrancar. Las categorías existentes conservan sus datos y empiezan sin unidades. Abre una categoría y elige «Nueva unidad» para añadir el primer tema.
+La biblioteca empieza vacía en una instalación nueva. El host aplica las migraciones al arrancar. Las categorías y unidades existentes conservan sus datos. Abre una categoría y elige «Nueva unidad» para añadir el primer tema.
 
-[Ver la biblioteca](docs/library/categorias.png) · [Editar una categoría](docs/library/editar.png) · [Organizar unidades](docs/units/categoria.png) · [Abrir una unidad](docs/units/unidad.png)
+[Ver la biblioteca](docs/library/categorias.png) · [Editar una categoría](docs/library/editar.png) · [Organizar unidades](docs/units/categoria.png) · [Abrir una unidad](docs/documents/documentos.png)
+
+### Probar PDF y OCR
+
+Abre una unidad y añade [este PDF de ejemplo](test/fixtures/mixto.pdf). La primera página contiene texto y la segunda es un escaneo. En el [visor](docs/documents/visor.png), busca «pulmones» y pulsa Intro para abrir la [página reconocida por OCR](docs/documents/ocr.png). Al volver a abrir el documento se recupera la última página.
+
+El host Node incluye PDF.js y Tesseract con modelos locales de español e inglés. Al terminar la instalación puedes procesar documentos sin conexión. Para conservar una copia de la biblioteca, detén el host y copia toda la carpeta `DATA_DIR` (por defecto `~/.attainment-web`), incluidos `attainment.db` y `documents/`. La carpeta contiene documentos y texto legible. Guárdala en un lugar privado.
 
 ### Desarrollo y pruebas
 

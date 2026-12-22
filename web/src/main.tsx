@@ -1,3 +1,4 @@
+import { httpDocuments } from "@/lib/documents";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -8,7 +9,7 @@ import { routeTree } from "@/routes";
 import "./index.css";
 
 const queryClient = new QueryClient();
-const router = createRouter({ routeTree, context: { queryClient, categories: httpCategories, units: httpUnits } });
+const router = createRouter({ routeTree, context: { queryClient, categories: httpCategories, units: httpUnits, documents: httpDocuments } });
 
 declare module "@tanstack/react-router" {
   interface Register {

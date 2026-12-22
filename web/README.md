@@ -24,13 +24,23 @@ En la [biblioteca vacía](../docs/library/vacia.png), elige «Nueva categoría»
 
 Abre una categoría y pulsa «Nueva unidad». Introduce un título de hasta 150 caracteres y, si quieres, una descripción de hasta 2000. Las unidades nuevas aparecen al final. Puedes cambiar el orden con «Subir» y «Bajar» mediante ratón, pantalla táctil o teclado. Con el teclado, usa Tab para llegar a la flecha e Intro o Espacio para mover la unidad.
 
-Abre una [unidad](../docs/units/unidad.png) para leer la descripción, editarla o pasar a la anterior o siguiente. La ruta de navegación te permite volver a la categoría o a Biblioteca. Puedes guardar la URL de una unidad aunque cambies su título o posición. La sección Documentos queda preparada para la futura importación de PDF.
+Abre una [unidad](../docs/documents/documentos.png) para leer la descripción, editarla o pasar a la anterior o siguiente. La ruta de navegación te permite volver a la categoría o a Biblioteca. Puedes guardar la URL de una unidad aunque cambies su título o posición.
 
 Las escrituras de una misma categoría se ejecutan en serie aunque cambies de página. Si otra pestaña ha cambiado la lista mientras la reordenas, la aplicación avisa y consulta el orden actual para que revises el cambio antes de repetirlo.
 
 La papelera de cada unidad pide confirmación. Solo puedes eliminar una categoría cuando esté vacía.
 
 [Categoría vacía](../docs/units/vacia.png) · [Unidades](../docs/units/categoria.png) · [Edición](../docs/units/editar.png) · [Tablet](../docs/units/tablet.png) · [Móvil](../docs/units/movil.png)
+
+### Documentos de una unidad
+
+1. Pulsa «Añadir PDF» o arrastra uno o varios archivos. Cada archivo se procesa por separado. Espera a que aparezca en la lista antes de cerrar la pestaña.
+2. En modo automático, PDF.js lee el texto y Tesseract reconoce las páginas sin texto y los posibles escaneos con un encabezado corto. Si hay una capa de texto defectuosa o páginas que combinan texto e imágenes, puedes marcar «Aplicar OCR a todas las páginas» antes de importar.
+3. Pulsa el título para abrir el visor. Usa las flechas, escribe el número de página o cambia el zoom. Pulsa el porcentaje para volver al ajuste original. Busca en el texto extraído, selecciona una página con resultados o pulsa Intro para ir a la siguiente.
+4. Cada página indica si el texto procede del PDF o del OCR. El reconocimiento puede equivocarse, especialmente con escritura a mano, tablas o imágenes borrosas. Contrasta los datos con el original.
+5. Pulsa Escape para volver a la unidad. Puedes renombrar, descargar y eliminar cada documento. Eliminarlo borra también el texto y la posición de lectura. Solo puedes borrar unidades vacías.
+
+[Lista](../docs/documents/documentos.png) · [Visor](../docs/documents/visor.png) · [Búsqueda en OCR](../docs/documents/ocr.png) · [Móvil](../docs/documents/movil.png)
 
 ## Navegación y apariencia
 
@@ -56,7 +66,7 @@ Con `npm run dev:web`, abre [Sistema de diseño](http://127.0.0.1:5173/design-sy
 
 ## Acceso a datos
 
-Biblioteca recibe los clientes de [categorías](src/lib/categories.ts) y [unidades](src/lib/units.ts) a través del contexto del router. Tras cada escritura confirmada, la interfaz actualiza la lista en la caché de TanStack Query y la vuelve a consultar en segundo plano.
+Biblioteca recibe los clientes de [categorías](src/lib/categories.ts), [unidades](src/lib/units.ts) y [documentos](src/lib/documents.ts) a través del contexto del router. Tras cada escritura confirmada, la interfaz actualiza la lista en la caché de TanStack Query y la vuelve a consultar en segundo plano.
 
 - El cliente HTTP usa rutas relativas como `/api/categories`. En local el servidor sirve también la web. Cloud requiere integrar la identidad OIDC del navegador y Sites requiere empaquetar los archivos estáticos.
 - En modo autónomo, el cliente invocará [los casos de uso](../core/) en el navegador y recibirá los mismos [datos de salida](../contracts/).

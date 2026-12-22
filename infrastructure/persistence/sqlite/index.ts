@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { drizzle } from "drizzle-orm/libsql";
 import { readMigrationFiles } from "drizzle-orm/migrator";
+import { localPdfs } from "../../documents/local.ts";
 import { repositories } from "../repositories.ts";
 import { migrate } from "./migrate.ts";
 
@@ -23,7 +24,7 @@ export async function openDatabase(directory: string) {
       pending.set(url, migrate(db, migrations).finally(() => pending.delete(url)));
     }
     await pending.get(url);
-    return { ...repositories(db), close };
+    return { ...repositories(db), pdfs: localPdfs(realpathSync(directory)), close };
   } catch (error) {
     close();
     throw error;

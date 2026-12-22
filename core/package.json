@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./documents": "./documents/application/index.ts",
     "./units": "./units/application/index.ts",
     "./categories": "./categories/application/index.ts",
     "./identity": "./identity/application/index.ts"

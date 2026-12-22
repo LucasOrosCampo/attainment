@@ -1,3 +1,4 @@
+import type { DocumentClient } from "@/lib/documents";
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, createRoute, lazyRouteComponent, Link } from "@tanstack/react-router";
 import { AppLayout } from "@/components/app-layout";
@@ -10,7 +11,7 @@ import { SectionPage } from "@/pages/section";
 import { Settings } from "@/pages/settings";
 import { PreferencesProvider } from "@/preferences";
 
-const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient; categories: CategoryClient; units: UnitClient }>()({
+const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient; categories: CategoryClient; units: UnitClient; documents: DocumentClient }>()({
   component: () => <PreferencesProvider><AppLayout /></PreferencesProvider>,
   notFoundComponent: NotFound,
 });

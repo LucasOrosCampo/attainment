@@ -1,3 +1,5 @@
+import { documentRoutes } from "./documents.ts";
+import type { documentActions } from "@attainment/core/documents";
 import { unitRoutes } from "./units.ts";
 import type { unitActions } from "@attainment/core/units";
 import { Hono } from "hono";
@@ -7,6 +9,7 @@ import { validateJson } from "./validateJson.ts";
 
 interface Dependencies {
   resolveCurrentUser(request: Request): Promise<string | null>;
+  documents?: ReturnType<typeof documentActions>;
   units: ReturnType<typeof unitActions>;
   createCategory: ReturnType<typeof createCategory>;
   updateCategory: ReturnType<typeof updateCategory>;
@@ -57,5 +60,6 @@ export function createApi(deps: Dependencies) {
     return c.body(null, 204);
   });
   app.route("/api/categories/:categoryId/units", unitRoutes(deps.units));
+  app.route("/api/categories/:categoryId/units/:unitId/documents", documentRoutes(deps.documents));
   return app;
 }

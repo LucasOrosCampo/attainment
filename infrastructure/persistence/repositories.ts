@@ -1,3 +1,5 @@
+import type { DocumentRepository } from "@attainment/core/documents";
+import { documentRepository } from "./documents.ts";
 import type { CategoryRepository } from "@attainment/core/categories";
 import type { UserRepository } from "@attainment/core/identity";
 import type { UnitRepository } from "@attainment/core/units";
@@ -15,9 +17,11 @@ function owned(ownerId: string, id: string) {
 export function repositories(db: BaseSQLiteDatabase<"async", unknown>): {
   users: UserRepository;
   categories: CategoryRepository;
+  documents: DocumentRepository;
   units: UnitRepository;
 } {
   return {
+    documents: documentRepository(db),
     units: unitRepository(db),
     users: {
       async findId({ provider, subject }) {

@@ -50,7 +50,9 @@ export function unitRoutes(actions: ReturnType<typeof unitActions>) {
   });
 
   app.delete("/:id", async c => {
-    if (!await actions.remove(c.get("scope"), c.req.param("id"))) return c.json(missing, 404);
+    const result = await actions.remove(c.get("scope"), c.req.param("id"));
+    if (result === "notEmpty") return c.json({ error: "Unit contains documents" }, 409);
+    if (!result) return c.json(missing, 404);
     return c.body(null, 204);
   });
   return app;

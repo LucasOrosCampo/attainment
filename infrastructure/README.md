@@ -16,6 +16,16 @@ Para cambiar el esquema, edita [schema/index.ts](persistence/schema/index.ts) y 
 
 El adaptador de [IndexedDB](persistence/indexeddb/) queda pendiente para el navegador.
 
+## PDF y OCR
+
+El [adaptador de Node](documents/local.ts) escribe cada original en `DATA_DIR/documents/<uuid>.pdf`. El nombre visible se guarda en SQLite junto con la posición de lectura y el texto por página. El [repositorio](persistence/documents.ts) comprueba de nuevo el acceso al guardar tras el procesamiento. Una clave foránea protege las unidades que contienen documentos.
+
+La [extracción](documents/extract.ts) se ejecuta en un proceso separado. Tesseract se inicializa al necesitar OCR y lee los modelos `spa` y `eng` de npm. El modo automático evalúa cada página. Activa OCR si falta texto o si hay menos de 100 caracteres y una imagen. En este último caso conserva el resultado más largo. El modo forzado prefiere el resultado de OCR cuando hay texto reconocido. El original permanece intacto.
+
+Cada host Node permite dos extracciones simultáneas. Los límites son 50 MiB, 500 páginas, 8 millones de caracteres y 15 minutos por documento. El visor utiliza los recursos de PDF.js que [se copian durante la compilación](../web/pdf-assets.mjs).
+
+Local y Cloud con SQLite utilizan el disco del host. En Cloud se necesita un volumen persistente para toda la carpeta de datos. El [contrato de almacenamiento](../core/documents/application/index.ts) permite inyectar otro adaptador. El Worker de Sites necesita almacenamiento de objetos y un servicio de extracción para habilitar estas rutas.
+
 ## Identidad
 
 El adaptador [local](authentication/local/) comprueba Host y Origin. [OIDC](authentication/oidc/) valida el JWT con las claves del emisor. [Sites](authentication/sites/) presupone una cabecera protegida por la plataforma. Los [hosts](../hosts/) seleccionan un único adaptador por perfil.

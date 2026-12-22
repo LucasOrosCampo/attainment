@@ -22,7 +22,7 @@ Las [rutas de unidades](units.ts) comparten el prefijo `/api/categories/:categor
 | `GET` | 200 con `{ category, units }` en orden de estudio |
 | `POST` | 201 con la unidad añadida al final |
 | `PUT /:id` | 200 con la unidad actualizada en la misma posición |
-| `DELETE /:id` | 204 sin cuerpo |
+| `DELETE /:id` | 204 sin cuerpo o 409 si la unidad contiene documentos |
 | `PUT /order` | 200 con el nuevo listado ordenado |
 
 Para crear o editar envía, por ejemplo, `{"title":"Anatomía","description":"Estudio del corazón"}`. El título admite de 1 a 150 caracteres y la descripción hasta 2000. Si omites la descripción se guarda una cadena vacía. La respuesta incluye también el UUID de la unidad en `id`.
@@ -42,3 +42,18 @@ const body = JSON.stringify({ expectedIds, ids });
 - **409** si el orden o la composición actual difieren de `expectedIds`. La escritura se rechaza por completo. Vuelve a consultar la lista y revisa el cambio antes de reintentar.
 
 La secuencia de identificadores sirve de revisión para el control de concurrencia optimista. Cambiar títulos o descripciones mantiene válida la revisión. Si la lista vuelve a tener exactamente los mismos identificadores en el mismo orden, la revisión también vuelve a ser válida.
+
+## Documentos PDF
+
+Las [rutas de documentos](documents.ts) usan el prefijo `/api/categories/:categoryId/units/:unitId/documents`. Todas verifican el propietario y la pertenencia a categoría y unidad. Un recurso inexistente o ajeno devuelve 404. Sin adaptador de almacenamiento el host devuelve 501.
+
+| Método y sufijo | Resultado |
+| --- | --- |
+| `GET` | 200 con metadatos de los documentos de la unidad |
+| `POST ?name=Apuntes&ocr=auto` | Envía los bytes originales con `Content-Type: application/pdf`. Devuelve 201 con los metadatos tras extraer el texto. Usa `ocr=all` para reconocer todas las páginas. |
+| `GET /:id/file` | 200 con el original descargable |
+| `GET /:id/text` | 200 con una lista ordenada de páginas, cada una con `source` (`pdf` u `ocr`) y `text` |
+| `PATCH /:id` | 204 al enviar `{"name":"Anatomía"}` o `{"lastPage":2}`. La numeración empieza en 1. |
+| `DELETE /:id` | 204 tras eliminar el documento |
+
+La API acepta un PDF por petición. Los nombres admiten de 1 a 180 caracteres sin barras ni caracteres de control. Una entrada incorrecta devuelve 400, un exceso de tamaño devuelve 413 y un tipo de archivo incorrecto devuelve 415. Un PDF dañado o protegido por contraseña, o un error de extracción, devuelve 422. Si el host está ocupado, devuelve 503.

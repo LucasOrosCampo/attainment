@@ -12,7 +12,7 @@ export interface UnitRepository {
   list(scope: UnitScope): Promise<UnitCollection | null>;
   insert(scope: UnitScope, details: UnitDetails): Promise<Unit | null>;
   update(scope: UnitScope, id: string, details: UnitDetails): Promise<Unit | null>;
-  remove(scope: UnitScope, id: string): Promise<boolean>;
+  remove(scope: UnitScope, id: string): Promise<boolean | "notEmpty">;
   reorder(scope: UnitScope, order: UnitOrder): Promise<Unit[] | "missing" | "conflict">;
 }
 
