@@ -1,7 +1,7 @@
 import type { UnitRepository, UnitScope } from "@attainment/core/units";
-import { and, eq, exists, sql } from "drizzle-orm";
+import { and, eq, exists, notExists, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
-import { categories, units } from "./schema/index.ts";
+import { categories, documents, units } from "./schema/index.ts";
 
 const fields = { id: units.id, title: units.title, description: units.description };
 
@@ -40,9 +40,11 @@ export function unitRepository(db: BaseSQLiteDatabase<"async", unknown>): UnitRe
       return row ?? null;
     },
     async remove(scope, id) {
-      const rows = await db.delete(units).where(and(inCategory(scope), eq(units.id, id)))
-        .returning({ id: units.id });
-      return rows.length === 1;
+      const ownedUnit = and(inCategory(scope), eq(units.id, id));
+      const children = db.select({ id: documents.id }).from(documents).where(eq(documents.unitId, id));
+      const rows = await db.delete(units).where(and(ownedUnit, notExists(children))).returning({ id: units.id });
+      if (rows.length) return true;
+      return await db.select({ id: units.id }).from(units).where(ownedUnit).get() ? "notEmpty" : false;
     },
     async reorder(scope, { expectedIds, ids }) {
       // Compare the ordered IDs in the UPDATE itself. The uncorrelated subquery

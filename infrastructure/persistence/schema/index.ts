@@ -22,3 +22,21 @@ export const units = sqliteTable("units", {
   description: text().notNull().default(""),
   position: integer().notNull(),
 }, table => [index("units_category_position").on(table.categoryId, table.position)]);
+
+export const documents = sqliteTable("documents", {
+  id: text().primaryKey(),
+  unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "restrict" }),
+  name: text().notNull(),
+  bytes: integer().notNull(),
+  pageCount: integer("page_count").notNull(),
+  ocrPages: integer("ocr_pages").notNull(),
+  lastPage: integer("last_page").notNull(),
+  status: text({ enum: ["importing", "ready", "deleting", "discarding"] }).notNull().default("ready"),
+  importKey: text("import_key"),
+  fingerprint: text(),
+  expiresAt: integer("expires_at"),
+  pages: text({ mode: "json" }).$type<import("@attainment/core/documents").PageText[]>().notNull(),
+}, table => [
+  index("documents_unit").on(table.unitId),
+  unique().on(table.unitId, table.importKey),
+]);

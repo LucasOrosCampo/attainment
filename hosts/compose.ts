@@ -1,3 +1,4 @@
+import { documentActions, type DocumentRepository, type PdfStorage, type PdfTextExtractor } from "@attainment/core/documents";
 import { unitActions, type UnitRepository } from "@attainment/core/units";
 import { createApi } from "@attainment/api";
 import { createCategory, deleteCategory, updateCategory, listCategories, type CategoryRepository } from "@attainment/core/categories";
@@ -6,7 +7,10 @@ import { resolveUser, type UserRepository, type Identity } from "@attainment/cor
 export type Identify = (request: Request) => Identity | null | Promise<Identity | null>;
 
 export function composeApi(
-  repositories: { users: UserRepository; categories: CategoryRepository; units: UnitRepository },
+  repositories: {
+    users: UserRepository; categories: CategoryRepository; units: UnitRepository;
+    documents: DocumentRepository; pdfs?: PdfStorage; extractor?: PdfTextExtractor;
+  },
   identify: Identify,
 ) {
   const resolveIdentity = resolveUser(repositories.users);
@@ -15,6 +19,8 @@ export function composeApi(
       const identity = await identify(request);
       return identity ? resolveIdentity(identity) : null;
     },
+    documents: repositories.pdfs && repositories.extractor
+      ? documentActions(repositories.documents, repositories.pdfs, repositories.extractor) : undefined,
     units: unitActions(repositories.units),
     createCategory: createCategory(repositories.categories),
     updateCategory: updateCategory(repositories.categories),

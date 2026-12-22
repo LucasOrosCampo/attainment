@@ -22,6 +22,20 @@
       "when": 1797938173961,
       "tag": "0002_study_units",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797941419230,
+      "tag": "0003_unit_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797942620224,
+      "tag": "0004_document_lifecycle",
+      "breakpoints": true
     }
   ]
 }

@@ -17,3 +17,5 @@ data/
 .wrangler/
 .dev.vars*
 coverage/
+
+/web/public/assets/pdfjs/

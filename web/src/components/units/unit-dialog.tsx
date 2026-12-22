@@ -8,7 +8,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { applyUnitChange, unitKey, unitMutation } from "@/lib/unit-cache";
-import { MissingUnit, type UnitClient } from "@/lib/units";
+import { MissingUnit, NonEmptyUnit, type UnitClient } from "@/lib/units";
 
 export type UnitAction = { kind: "create" } | { kind: "edit" | "delete"; unit: UnitDto };
 
@@ -88,11 +88,12 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
           </fieldset>
         )}
         {error && <p role="alert" className="text-sm text-destructive">
-          {error instanceof MissingUnit ? "La categoría o la unidad ya no existe." : "No se pudo guardar el cambio. Vuelve a intentarlo."}
+          {error instanceof NonEmptyUnit ? "Esta unidad contiene documentos. Elimínalos antes de borrar la unidad."
+            : error instanceof MissingUnit ? "La categoría o la unidad ya no existe." : "No se pudo guardar el cambio. Vuelve a intentarlo."}
         </p>}
         <div className="flex flex-wrap justify-end gap-2 border-t pt-5">
           <Button data-cancel type="button" variant="ghost" disabled={isPending} onClick={() => onClose(false)}>Cancelar</Button>
-          <Button type="submit" variant={deleting ? "danger" : "default"} disabled={isPending || error instanceof MissingUnit}>
+          <Button type="submit" variant={deleting ? "danger" : "default"} disabled={isPending || error instanceof MissingUnit || error instanceof NonEmptyUnit}>
             {deleting && <Trash2 />}
             {isPending ? "Procesando…" : deleting ? "Eliminar" : current ? "Guardar cambios" : "Crear unidad"}
           </Button>

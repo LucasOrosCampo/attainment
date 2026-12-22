@@ -11,11 +11,13 @@ export interface UnitClient {
 }
 
 export class MissingUnit extends Error {}
+export class NonEmptyUnit extends Error {}
 export class OrderConflict extends Error {}
 
 async function request(categoryId: string, suffix: string, init: RequestInit) {
   const response = await fetch("/api/categories/" + encodeURIComponent(categoryId) + "/units" + suffix, init);
   if (response.status === 404) throw new MissingUnit();
+  if (response.status === 409 && init.method === "DELETE") throw new NonEmptyUnit();
   if (response.status === 409) throw new OrderConflict();
   if (!response.ok) throw new Error("Unit request failed");
   return response;
