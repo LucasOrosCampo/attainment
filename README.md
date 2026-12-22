@@ -79,7 +79,7 @@ El perfil local guarda los datos en `~/.attainment-web/attainment.db`. Consulta 
 
 ### IA en el servidor Node
 
-En Ajustes puedes elegir un modelo predeterminado para este navegador. El catálogo indica la configuración, no la disponibilidad en tiempo real.
+En Ajustes puedes elegir y guardar un modelo para este navegador. Si el modelo guardado desaparece del catálogo, tendrás que elegir otro. El catálogo muestra los modelos configurados en el servidor. El límite de dos generaciones simultáneas se aplica desde antes de leer el documento.
 
 * Para uso local, inicia Ollama con `OLLAMA_NO_CLOUD=1` en el proceso **de Ollama** y ejecuta `ollama pull qwen2.5:7b`. Attainment consulta el servicio de confianza en 127.0.0.1:11434. Define `OLLAMA_MODELS` en el servidor de Attainment para sustituir ese modelo por una lista separada por comas. Una cadena vacía desactiva Ollama.
 * Para activar OpenAI configura tanto `OPENAI_MODELS=gpt-4o-mini` como `OPENAI_API_KEY` en el servidor. Usa modelos compatibles con Chat Completions y JSON. No uses variables VITE_ para claves. Cada generación externa necesita autorización y puede tener coste. El servidor solicita store=false. Se aplican las políticas de retención del proveedor.

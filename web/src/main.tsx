@@ -3,13 +3,17 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
+import { httpAi } from "@/lib/ai";
 import { httpCategories } from "@/lib/categories";
 import { httpUnits } from "@/lib/units";
 import { routeTree } from "@/routes";
 import "./index.css";
 
 const queryClient = new QueryClient();
-const router = createRouter({ routeTree, context: { queryClient, categories: httpCategories, units: httpUnits, documents: httpDocuments } });
+const router = createRouter({
+  routeTree,
+  context: { queryClient, categories: httpCategories, units: httpUnits, documents: httpDocuments, ai: httpAi },
+});
 
 declare module "@tanstack/react-router" {
   interface Register {
