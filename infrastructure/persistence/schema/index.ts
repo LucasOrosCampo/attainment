@@ -31,5 +31,12 @@ export const documents = sqliteTable("documents", {
   pageCount: integer("page_count").notNull(),
   ocrPages: integer("ocr_pages").notNull(),
   lastPage: integer("last_page").notNull(),
+  status: text({ enum: ["importing", "ready", "deleting", "discarding"] }).notNull().default("ready"),
+  importKey: text("import_key"),
+  fingerprint: text(),
+  expiresAt: integer("expires_at"),
   pages: text({ mode: "json" }).$type<import("@attainment/core/documents").PageText[]>().notNull(),
-}, table => [index("documents_unit").on(table.unitId)]);
+}, table => [
+  index("documents_unit").on(table.unitId),
+  unique().on(table.unitId, table.importKey),
+]);

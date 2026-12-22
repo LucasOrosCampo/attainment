@@ -34,11 +34,11 @@ La papelera de cada unidad pide confirmación. Solo puedes eliminar una categor�
 
 ### Documentos de una unidad
 
-1. Pulsa «Añadir PDF» o arrastra uno o varios archivos. Cada archivo se procesa por separado. Espera a que aparezca en la lista antes de cerrar la pestaña.
+1. Pulsa «Añadir PDF» o arrastra uno o varios archivos. Cada archivo se procesa por separado. Si falla la respuesta, usa «Reintentar importación» en la misma vista para reutilizar la clave del intento.
 2. En modo automático, PDF.js lee el texto y Tesseract reconoce las páginas sin texto y los posibles escaneos con un encabezado corto. Si hay una capa de texto defectuosa o páginas que combinan texto e imágenes, puedes marcar «Aplicar OCR a todas las páginas» antes de importar.
 3. Pulsa el título para abrir el visor. Usa las flechas, escribe el número de página o cambia el zoom. Pulsa el porcentaje para volver al ajuste original. Busca en el texto extraído, selecciona una página con resultados o pulsa Intro para ir a la siguiente.
 4. Cada página indica si el texto procede del PDF o del OCR. El reconocimiento puede equivocarse, especialmente con escritura a mano, tablas o imágenes borrosas. Contrasta los datos con el original.
-5. Pulsa Escape para volver a la unidad. Puedes renombrar, descargar y eliminar cada documento. Eliminarlo borra también el texto y la posición de lectura. Solo puedes borrar unidades vacías.
+5. Pulsa Escape para volver a la unidad. Puedes renombrar, descargar y eliminar cada documento. Eliminarlo borra también el texto y la posición de lectura. Si el almacenamiento rechaza el borrado, se muestra «Eliminación pendiente» y podrás volver a intentarlo. Solo puedes borrar unidades vacías.
 
 [Lista](../docs/documents/documentos.png) · [Visor](../docs/documents/visor.png) · [Búsqueda en OCR](../docs/documents/ocr.png) · [Móvil](../docs/documents/movil.png)
 

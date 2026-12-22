@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { documentKey, type DocumentLocation } from "@/lib/document-cache";
-import { useDocumentWrite } from "@/lib/documents";
+import { useDocumentWrite, type ImportRequest } from "@/lib/documents";
 import { cn } from "@/lib/utils";
 
 const Reader = lazy(() => import("./reader"));
@@ -29,21 +29,31 @@ export function Documents(location: DocumentLocation) {
   const [drag, setDrag] = useState(false);
   const [force, setForce] = useState(false);
   const [progress, setProgress] = useState("");
-  const [errors, setErrors] = useState<string[]>([]);
+  const importing = useRef(false);
+  const [errors, setErrors] = useState<{ request: ImportRequest; message: string }[]>([]);
 
-  async function upload(files: File[]) {
-    if (busy || !files.length) return;
-    setErrors([]);
-    for (const [index, file] of files.entries()) {
-      setProgress(`Procesando ${index + 1} de ${files.length} · ${file.name}`);
-      try {
-        await write.mutateAsync({ file, force });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Error al importar.";
-        setErrors(previous => [...previous, file.name + " · " + message]);
+  async function upload(requests: ImportRequest[]) {
+    if (busy || importing.current || !requests.length) return;
+    importing.current = true;
+    setErrors(previous => previous.filter(error => !requests.some(request => request.key === error.request.key)));
+    try {
+      for (const [index, request] of requests.entries()) {
+        setProgress(`Procesando ${index + 1} de ${requests.length} · ${request.file.name}`);
+        try {
+          await write.mutateAsync(request);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Error al importar.";
+          setErrors(previous => [...previous, { request, message }]);
+        }
       }
+    } finally {
+      importing.current = false;
+      setProgress("");
     }
-    setProgress("");
+  }
+
+  function add(files: File[]) {
+    void upload(files.map(file => ({ file, force, key: crypto.randomUUID() })));
   }
 
   return (
@@ -65,7 +75,7 @@ export function Documents(location: DocumentLocation) {
           onDrop={event => {
             event.preventDefault();
             setDrag(false);
-            void upload(Array.from(event.dataTransfer.files));
+            add(Array.from(event.dataTransfer.files));
           }}>
           <span className="grid size-12 place-items-center rounded-lg bg-accent text-primary" aria-hidden="true">
             {busy ? <LoaderCircle className="animate-spin" /> : <Upload />}
@@ -82,20 +92,26 @@ export function Documents(location: DocumentLocation) {
             </label>
           </div>
           <input hidden type="file" accept=".pdf,application/pdf" multiple ref={picker}
-            onChange={event => { void upload(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
+            onChange={event => { add(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
           <Button ref={opener} aria-disabled={busy} onClick={() => { if (!busy) picker.current?.click(); }}>
             <Upload /> Añadir PDF
           </Button>
         </div>
         {errors.length > 0 && <div role="alert" className="text-sm text-destructive [overflow-wrap:anywhere]">
-          {errors.map((error, i) => <p key={i}>{error}</p>)}
+          {errors.map(({ request, message }) => (
+            <div key={request.key} className="flex flex-wrap items-center gap-2">
+              <p>{request.file.name} · {message}</p>
+              <Button variant="outline" type="button" disabled={busy}
+                onClick={() => { void upload([request]); }}>Reintentar importación</Button>
+            </div>
+          ))}
         </div>}
         <ul className="space-y-3">
           {query.data.map(doc => (
             <li key={doc.id}>
               <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <button className="group flex min-w-0 flex-[1_1_250px] items-center gap-4 rounded-md text-left"
-                  onClick={() => setAction({ kind: "read", doc })} aria-label={"Abrir " + doc.name}>
+                  disabled={doc.deletionPending} onClick={() => setAction({ kind: "read", doc })} aria-label={"Abrir " + doc.name}>
                   <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200">
                     <FileText aria-hidden="true" />
                   </span>
@@ -103,6 +119,7 @@ export function Documents(location: DocumentLocation) {
                     <span className="block font-semibold group-hover:text-primary [overflow-wrap:anywhere]">{doc.name}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                       PDF · {size(doc.bytes)} · Pág. {doc.lastPage} de {doc.pageCount}
+                      {doc.deletionPending && <span className="text-destructive">Eliminación pendiente</span>}
                       {doc.ocrPages > 0 && <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-primary">
                         OCR · {doc.ocrPages} {doc.ocrPages === 1 ? "página" : "páginas"}
                       </span>}
@@ -110,10 +127,10 @@ export function Documents(location: DocumentLocation) {
                   </span>
                 </button>
                 <div className="ml-auto flex">
-                  <Button asChild size="icon" variant="ghost">
+                  {!doc.deletionPending && <Button asChild size="icon" variant="ghost">
                     <a href={client.file(location, doc.id)} download title="Descargar" aria-label={"Descargar " + doc.name}><Download /></a>
-                  </Button>
-                  <Button size="icon" variant="ghost" title="Renombrar" disabled={busy} aria-label={"Renombrar " + doc.name}
+                  </Button>}
+                  <Button size="icon" variant="ghost" title="Renombrar" disabled={busy || doc.deletionPending} aria-label={"Renombrar " + doc.name}
                     onClick={() => setAction({ kind: "rename", doc })}><Pencil /></Button>
                   <Button size="icon" variant="ghost" title="Eliminar" disabled={busy} aria-label={"Eliminar " + doc.name}
                     className="hover:text-destructive" onClick={() => setAction({ kind: "delete", doc })}><Trash2 /></Button>

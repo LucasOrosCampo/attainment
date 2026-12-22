@@ -9,6 +9,7 @@ export const documentChange = z.union([
 ]);
 export const documentDto = z.object({
   id: z.uuid(), name: documentName, bytes: page, pageCount: page,
+  deletionPending: z.boolean().optional(),
   lastPage: page, ocrPages: z.number().int().nonnegative(),
 });
 export const pageTexts = z.array(z.object({ source: z.enum(["pdf", "ocr"]), text: z.string() }));

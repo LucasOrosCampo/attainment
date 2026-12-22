@@ -54,6 +54,9 @@ Las [rutas de documentos](documents.ts) usan el prefijo `/api/categories/:catego
 | `GET /:id/file` | 200 con el original descargable |
 | `GET /:id/text` | 200 con una lista ordenada de páginas, cada una con `source` (`pdf` u `ocr`) y `text` |
 | `PATCH /:id` | 204 al enviar `{"name":"Anatomía"}` o `{"lastPage":2}`. La numeración empieza en 1. |
-| `DELETE /:id` | 204 tras eliminar el documento |
+| `DELETE /:id` | 204 tras eliminar el documento. Si el disco impide borrarlo, devuelve 503 y la lista muestra `deletionPending: true`. |
 
 La API acepta un PDF por petición. Los nombres admiten de 1 a 180 caracteres sin barras ni caracteres de control. Una entrada incorrecta devuelve 400, un exceso de tamaño devuelve 413 y un tipo de archivo incorrecto devuelve 415. Un PDF dañado o protegido por contraseña, o un error de extracción, devuelve 422. Si el host está ocupado, devuelve 503.
+
+
+Para reintentar un `POST` tras un error de red, envía el mismo encabezado `Idempotency-Key` y los mismos bytes, nombre y modo de OCR. La clave admite hasta 128 caracteres ASCII alfanuméricos, guion o guion bajo. Si el PDF ya está guardado en esa unidad, el reintento devuelve 200 con el mismo identificador. Si la importación sigue en curso o se está limpiando, devuelve 409 con `importPending`. Usar la misma clave para otra entrada devuelve 409 con `keyConflict`.

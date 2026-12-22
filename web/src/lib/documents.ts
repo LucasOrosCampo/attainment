@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 export interface DocumentClient {
   list(location: DocumentLocation, signal: AbortSignal): Promise<DocumentDto[]>;
-  upload(location: DocumentLocation, file: File, force: boolean): Promise<DocumentDto>;
+  upload(location: DocumentLocation, file: File, force: boolean, key: string): Promise<DocumentDto>;
   update(location: DocumentLocation, id: string, change: DocumentChange): Promise<void>;
   remove(location: DocumentLocation, id: string): Promise<void>;
   text(location: DocumentLocation, id: string, signal: AbortSignal): Promise<PageText[]>;
@@ -19,6 +19,9 @@ const errors: Record<string, string> = {
   name: "El nombre del documento no es válido.",
   limit: "El documento supera el límite de tamaño, páginas o texto.",
   failed: "No se pudo extraer el texto del PDF.",
+  deletionPending: "El disco rechazó el borrado. El host volverá a intentarlo y también puedes reintentarlo aquí.",
+  importPending: "Este intento se está procesando o está pendiente de limpieza. Vuelve a intentarlo en unos instantes.",
+  keyConflict: "Esta clave ya corresponde a otra importación.",
   busy: "Hay otras importaciones en curso. Inténtalo más tarde.",
 };
 
@@ -42,13 +45,13 @@ export const httpDocuments: DocumentClient = {
     const response = await request(path(location), { signal });
     return documentDto.array().parse(await response.json());
   },
-  async upload(location, file, force) {
+  async upload(location, file, force, key) {
     if (file.size > maxBytes) throw new Error(errors.limit);
     if (!/\.pdf$/i.test(file.name)) throw new Error(errors.invalid);
     const name = file.name.slice(0, -4).trim().slice(0, 180) || "Documento";
     const query = new URLSearchParams({ name, ocr: force ? "all" : "auto" });
     const response = await request(path(location) + "?" + query, {
-      method: "POST", headers: { "Content-Type": "application/pdf" }, body: file,
+      method: "POST", headers: { "Content-Type": "application/pdf", "Idempotency-Key": key }, body: file,
     });
     return documentDto.parse(await response.json());
   },
@@ -67,7 +70,8 @@ export const httpDocuments: DocumentClient = {
   file: (location, id) => path(location) + "/" + id + "/file",
 };
 
-type Write = { file: File; force: boolean } | { id: string; change: DocumentChange } | { id: string };
+export type ImportRequest = { file: File; force: boolean; key: string };
+type Write = ImportRequest | { id: string; change: DocumentChange } | { id: string };
 
 export function useDocumentWrite(client: DocumentClient, location: DocumentLocation) {
   const cache = useQueryClient();
@@ -77,7 +81,7 @@ export function useDocumentWrite(client: DocumentClient, location: DocumentLocat
     mutationKey: key,
     gcTime: 0,
     mutationFn: async (action: Write) => {
-      if ("file" in action) return client.upload(location, action.file, action.force);
+      if ("file" in action) return client.upload(location, action.file, action.force, action.key);
       if ("change" in action) return client.update(location, action.id, action.change);
       return client.remove(location, action.id);
     },

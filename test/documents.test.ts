@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
@@ -32,7 +32,7 @@ async function setup() {
   const path = base + "/" + unit.id + "/documents";
   const listFiles = () => readdir(join(directory, "documents"));
   return {
-    api, db, path, listFiles, unit, other,
+    api, db, directory, path, listFiles, unit, other, category,
     async restart() { db.close(); db = await openDatabase(directory); },
     async close() { db.close(); await rm(directory, { recursive: true, force: true }); },
   };
@@ -87,7 +87,7 @@ test("a real mixed PDF keeps the original, OCR, reading position and owner acros
   expect((await removeUnit()).status).toBe(204);
 }, 60000);
 
-test("PDF upload validates the request and cleans up after errors or concurrent unit deletion", async ({ onTestFinished }) => {
+test("PDF upload validates the request and cleans up after errors and protects the unit during import", async ({ onTestFinished }) => {
   const { api, db, path, listFiles, close } = await setup();
   onTestFinished(close);
   const url = path + "?name=Test";
@@ -97,12 +97,12 @@ test("PDF upload validates the request and cleans up after errors or concurrent 
   expect((await api().request(url, upload(Buffer.from("hello")))).status).toBe(422);
   expect((await api().request(url, upload(Buffer.from("%PDF-broken")))).status).toBe(422);
   expect(await listFiles()).toEqual([]);
-  db.pdfs.extract = async () => {
+  db.extractor.extract = async () => {
     const deleted = await api().request(path.slice(0, -"/documents".length), { method: "DELETE", headers });
-    expect(deleted.status).toBe(204);
-    return [{ source: "pdf", text: "A" }];
+    expect(deleted.status).toBe(409);
+    return "failed";
   };
-  expect((await api().request(url, upload())).status).toBe(404);
+  expect((await api().request(url, upload())).status).toBe(422);
   expect(await listFiles()).toEqual([]);
 }, 30000);
 
@@ -119,3 +119,91 @@ test("forced OCR reads even a page with native text and keeps the original unmod
   const pdf = await api().request(url + "/file", { headers });
   expect(Buffer.from(await pdf.arrayBuffer()).equals(fixture)).toBe(true);
 }, 60000);
+
+test("a failed physical deletion remains visible, can be retried and is recovered at restart", async ({ onTestFinished }) => {
+  const { api, db, path, restart, listFiles, close } = await setup();
+  onTestFinished(close);
+  db.extractor.extract = async () => [{ source: "pdf", text: "Text" }];
+  async function create(name: string) {
+    const response = await api().request(path + "?name=" + name, upload());
+    expect(response.status).toBe(201);
+    return documentDto.parse(await response.json());
+  }
+  const first = await create("First");
+  const second = await create("Second");
+  const remove = (id: string) => api().request(path + "/" + id, { method: "DELETE", headers });
+  const originalRemove = db.pdfs.remove;
+  db.pdfs.remove = async () => { throw Object.assign(new Error("Permission denied"), { code: "EACCES" }); };
+  expect((await remove(first.id)).status).toBe(503);
+  expect((await remove(second.id)).status).toBe(503);
+  expect(await (await api().request(path, { headers })).json()).toEqual([
+    { ...first, deletionPending: true }, { ...second, deletionPending: true },
+  ]);
+  expect((await api().request(path + "/" + first.id + "/file", { headers })).status).toBe(404);
+  expect(await listFiles()).toHaveLength(2);
+  db.pdfs.remove = originalRemove;
+  expect((await remove(first.id)).status).toBe(204);
+  await restart();
+  expect(await (await api().request(path, { headers })).json()).toEqual([]);
+  expect(await listFiles()).toEqual([]);
+});
+
+test("reconciliation removes expired reservations and legacy orphans while preserving active imports", async ({ onTestFinished }) => {
+  const { db, unit, category, directory, restart, listFiles, close } = await setup();
+  onTestFinished(close);
+  const ownerId = await db.users.findId({ provider: "local", subject: "owner" });
+  expect(ownerId).toBeDefined();
+  const scope = { ownerId: ownerId!, unitId: unit.id, categoryId: category.id };
+  async function reserve(expiresAt: number) {
+    const id = crypto.randomUUID();
+    await db.documents.reserve(scope, { id, expiresAt, name: "PDF", bytes: fixture.length, importKey: null, fingerprint: null });
+    await db.pdfs.write(id, fixture);
+    return id;
+  }
+  const active = await reserve(Date.now() + 60_000);
+  await reserve(Date.now() - 1);
+  const orphan = crypto.randomUUID();
+  await db.pdfs.write(orphan, fixture);
+  await writeFile(join(directory, "documents", "manual.pdf"), fixture);
+  await restart();
+  expect((await listFiles()).sort()).toEqual([active + ".pdf", "manual.pdf"].sort());
+});
+
+test("an import key survives a lost response and restart and prevents concurrent duplicate OCR", async ({ onTestFinished }) => {
+  const { api, db, path, restart, listFiles, close } = await setup();
+  onTestFinished(close);
+  let release!: () => void;
+  let entered!: () => void;
+  const running = new Promise<void>(resolve => { entered = resolve; });
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  let extractions = 0;
+  db.extractor.extract = async () => {
+    extractions++;
+    entered();
+    await wait;
+    return [{ source: "pdf", text: "Recognized" }];
+  };
+  const uploadWithKey = async (name = "Test", mode = "auto") => api().request(path + "?name=" + name + "&ocr=" + mode, {
+    ...upload(), headers: { ...upload().headers, "Idempotency-Key": "same-attempt" },
+  });
+  const first = uploadWithKey();
+  try {
+    await Promise.race([running, first.then(() => { throw new Error("Import should reach extraction"); })]);
+    const pending = await uploadWithKey();
+    expect(pending.status).toBe(409);
+    expect(await pending.json()).toEqual({ error: "importPending" });
+    const conflict = await uploadWithKey("Test", "all");
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toEqual({ error: "keyConflict" });
+  } finally {
+    release();
+  }
+  expect((await first).status).toBe(201);
+  expect(extractions).toBe(1);
+  await restart();
+  const list = await (await api().request(path, { headers })).json();
+  const replay = await uploadWithKey();
+  expect(replay.status).toBe(200);
+  expect([await replay.json()]).toEqual(list);
+  expect(await listFiles()).toHaveLength(1);
+});

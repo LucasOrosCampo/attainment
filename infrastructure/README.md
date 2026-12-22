@@ -18,7 +18,9 @@ El adaptador de [IndexedDB](persistence/indexeddb/) queda pendiente para el nave
 
 ## PDF y OCR
 
-El [adaptador de Node](documents/local.ts) escribe cada original en `DATA_DIR/documents/<uuid>.pdf`. El nombre visible se guarda en SQLite junto con la posición de lectura y el texto por página. El [repositorio](persistence/documents.ts) comprueba de nuevo el acceso al guardar tras el procesamiento. Una clave foránea protege las unidades que contienen documentos.
+El [adaptador de Node](documents/local.ts) escribe cada original en `DATA_DIR/documents/<uuid>.pdf`. El nombre visible se guarda en SQLite junto con la posición de lectura y el texto por página. El repositorio reserva el identificador en SQLite antes de escribir el archivo y vuelve a comprobar el acceso al publicar el documento. Una clave foránea protege las unidades con documentos visibles, importaciones en curso o limpiezas pendientes.
+
+El host registra la eliminación antes de borrar los bytes. Si falla, conserva el registro pendiente hasta que se pueda completar la operación. Al arrancar y cada minuto intenta limpiar eliminaciones pendientes, importaciones cuya reserva expiró y archivos PDF con nombre UUID que carecen de registro. La reserva dura 16 minutos para tolerar el límite de extracción. Así un segundo proceso puede abrir la misma biblioteca sin borrar los archivos de una importación activa.
 
 La [extracción](documents/extract.ts) se ejecuta en un proceso separado. Tesseract se inicializa al necesitar OCR y lee los modelos `spa` y `eng` de npm. El modo automático evalúa cada página. Activa OCR si falta texto o si hay menos de 100 caracteres y una imagen. En este último caso conserva el resultado más largo. El modo forzado prefiere el resultado de OCR cuando hay texto reconocido. El original permanece intacto.
 

@@ -32,13 +32,16 @@ export function documentRoutes(actions?: ReturnType<typeof documentActions>) {
     if (c.req.header("content-type") !== "application/pdf") return c.json({ error: "Expected PDF" }, 415);
     const name = documentName.safeParse(c.req.query("name"));
     if (!name.success) return c.json({ error: "name" }, 400);
+    const key = c.req.header("Idempotency-Key");
+    if (key !== undefined && !/^[a-zA-Z0-9_-]{1,128}$/.test(key)) return c.json({ error: "key" }, 400);
     const bytes = new Uint8Array(await c.req.arrayBuffer());
-    const result = await actions.upload(c.get("scope"), name.data, bytes, c.req.query("ocr") === "all");
+    const result = await actions.upload(c.get("scope"), name.data, bytes, c.req.query("ocr") === "all", key);
     if (!result) return c.json(missing, 404);
     if (typeof result === "string") {
+      if (result === "keyConflict" || result === "importPending") return c.json({ error: result }, 409);
       return c.json({ error: result }, result === "busy" ? 503 : result === "limit" ? 413 : 422);
     }
-    return c.json(documentDto.parse(result), 201);
+    return c.json(documentDto.parse(result.info), result.replayed ? 200 : 201);
   });
 
   app.get("/:id/text", async c => {
@@ -65,7 +68,9 @@ export function documentRoutes(actions?: ReturnType<typeof documentActions>) {
   });
 
   app.delete("/:id", async c => {
-    if (!await actions.remove(c.get("scope"), c.req.param("id"))) return c.json(missing, 404);
+    const result = await actions.remove(c.get("scope"), c.req.param("id"));
+    if (result === "missing") return c.json(missing, 404);
+    if (result === "pending") return c.json({ error: "deletionPending" }, 503);
     return c.body(null, 204);
   });
   return app;

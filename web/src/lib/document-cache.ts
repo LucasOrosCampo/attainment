@@ -21,7 +21,5 @@ export async function applyDocumentChange(cache: QueryClient, location: Document
     return docs.filter(doc => doc.id !== action.id);
   });
   if (!("created" in action) && !("change" in action)) cache.removeQueries({ queryKey: [...key, action.id] });
-  if (!("change" in action && "lastPage" in action.change)) {
-    void cache.invalidateQueries({ queryKey: key, exact: true });
-  }
+  void cache.invalidateQueries({ queryKey: key, exact: true });
 }

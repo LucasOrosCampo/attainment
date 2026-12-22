@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Download, Minus, Plus, Search, X } from "lucide-react";
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
@@ -8,7 +8,7 @@ import type { DocumentDto } from "@attainment/contracts/documents";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { documentKey, type DocumentLocation } from "@/lib/document-cache";
-import { useDocumentWrite } from "@/lib/documents";
+import { pendingReadingPage, readingKey, saveReadingPosition, type Position } from "@/lib/reading-position";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 const assets = new URL("/assets/pdfjs/", window.location.origin).href;
@@ -89,8 +89,13 @@ export default function Reader({ location, doc, onClose }: {
     queryFn: ({ signal }) => client.text(location, doc.id, signal),
     staleTime: Infinity, retry: false,
   });
-  const position = useDocumentWrite(client, location);
-  const [number, setNumber] = useState(doc.lastPage);
+  const cache = useQueryClient();
+  const position = useQuery<Position | null>({ queryKey: readingKey(doc.id), queryFn: skipToken });
+  const [number, setNumber] = useState(() => pendingReadingPage(cache, doc.id) ?? doc.lastPage);
+  function save(page: number) {
+    saveReadingPosition(cache, location, doc.id, page, lastPage =>
+      client.update(location, doc.id, { lastPage }));
+  }
   const [zoom, setZoom] = useState(100);
   const extraction = useRef<HTMLParagraphElement>(null);
   const [input, setInput] = useState("");
@@ -107,7 +112,7 @@ export default function Reader({ location, doc, onClose }: {
   function go(next: number) {
     if (!Number.isInteger(next) || next < 1 || next > doc.pageCount || next === number) return;
     setNumber(next);
-    position.mutate({ id: doc.id, change: { lastPage: next } });
+    save(next);
   }
 
   useLayoutEffect(() => {
@@ -149,7 +154,11 @@ export default function Reader({ location, doc, onClose }: {
             <Button className="min-h-9 px-2 tabular-nums" variant="ghost" title="Ajustar al ancho" onClick={() => setZoom(100)}>{zoom}%</Button>
             <Button size="compact" variant="ghost" aria-label="Ampliar" disabled={zoom >= 250} onClick={() => setZoom(zoom + 25)}><Plus /></Button>
           </div>
-          {position.isError && <p role="alert" className="text-sm text-destructive">No se guardó la página.</p>}
+          {position.data?.status === "failed" && (
+            <p role="alert" className="text-sm text-destructive">
+              No se guardó la página. <Button variant="ghost" onClick={() => save(number)}>Reintentar</Button>
+            </p>
+          )}
         </div>
         <div className="grid min-h-0 flex-1 grid-rows-[55%_45%] md:grid-cols-[minmax(0,1fr)_minmax(310px,32%)] md:grid-rows-1">
           <Page url={url} number={number} zoom={zoom} />

@@ -35,3 +35,29 @@ test("confirmed deletion clears cached OCR and survives a failed refresh", async
     cache.clear();
   }
 });
+
+test("a position update replaces the canceled read and retrieves concurrent metadata", async () => {
+  const cache = new QueryClient();
+  cache.setQueryData(queryKey, [doc]);
+  let reads = 0;
+  const observer = new QueryObserver(cache, {
+    queryKey, retry: false,
+    queryFn: async ({ signal }) => {
+      if (++reads === 1) return new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+      return [{ ...doc, name: "Renamed elsewhere", lastPage: 2 }];
+    },
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  try {
+    await applyDocumentChange(cache, location, { id: doc.id, change: { lastPage: 2 } });
+    await expect.poll(() => cache.getQueryData(queryKey)).toEqual([
+      { ...doc, name: "Renamed elsewhere", lastPage: 2 },
+    ]);
+    expect(reads).toBe(2);
+  } finally {
+    unsubscribe();
+    cache.clear();
+  }
+});

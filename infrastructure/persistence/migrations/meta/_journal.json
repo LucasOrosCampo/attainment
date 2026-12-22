@@ -29,6 +29,13 @@
       "when": 1797941419230,
       "tag": "0003_unit_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797942620224,
+      "tag": "0004_document_lifecycle",
+      "breakpoints": true
     }
   ]
 }
