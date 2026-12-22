@@ -1,5 +1,5 @@
 import { categoryColors, categoryIcons } from "@attainment/core/categories";
-import { sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 export const users = sqliteTable("users", {
   id: text().primaryKey(),
@@ -14,3 +14,11 @@ export const categories = sqliteTable("categories", {
   color: text({ enum: categoryColors }).notNull().default("teal"),
   icon: text({ enum: categoryIcons }).notNull().default("book"),
 }, table => [unique().on(table.ownerId, table.name)]);
+
+export const units = sqliteTable("units", {
+  id: text().primaryKey(),
+  categoryId: text("category_id").notNull().references(() => categories.id, { onDelete: "restrict" }),
+  title: text().notNull(),
+  description: text().notNull().default(""),
+  position: integer().notNull(),
+}, table => [index("units_category_position").on(table.categoryId, table.position)]);

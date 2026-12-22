@@ -7,7 +7,7 @@ import {
 } from "@attainment/contracts/categories";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DuplicateCategory, MissingCategory, type CategoryClient } from "@/lib/categories";
+import { DuplicateCategory, MissingCategory, NonEmptyCategory, type CategoryClient } from "@/lib/categories";
 import { applyCategoryChange, categoryKey } from "@/lib/category-cache";
 import { cn } from "@/lib/utils";
 import { colors, icons } from "./appearance";
@@ -140,12 +140,14 @@ export function CategoryDialog({ action, client, onClose }: Props) {
         )}
         {error && !(error instanceof DuplicateCategory) && (
           <p role="alert" className="text-sm text-destructive">
-            {error instanceof MissingCategory ? "La categoría ya no existe." : "No se pudo completar la operación. Vuelve a intentarlo."}
+            {error instanceof NonEmptyCategory ? "Esta categoría contiene unidades. Elimínalas antes de borrar la categoría."
+              : error instanceof MissingCategory ? "La categoría ya no existe."
+              : "No se pudo completar la operación. Vuelve a intentarlo."}
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-2 border-t pt-5">
           <Button type="button" data-cancel variant="ghost" disabled={isPending} onClick={() => onClose(false)}>Cancelar</Button>
-          <Button type="submit" variant={deleting ? "danger" : "default"} disabled={isPending || error instanceof MissingCategory}>
+          <Button type="submit" variant={deleting ? "danger" : "default"} disabled={isPending || error instanceof MissingCategory || error instanceof NonEmptyCategory}>
             {deleting && <Trash2 />}
             {isPending ? "Procesando…" : deleting ? "Eliminar" : current ? "Guardar cambios" : "Crear categoría"}
           </Button>

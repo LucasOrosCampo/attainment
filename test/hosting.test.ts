@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { expect, test } from "vitest";
+import { unitDto } from "@attainment/contracts/units";
 import { categoryDto } from "@attainment/contracts/categories";
 import { composeApi } from "@attainment/hosts";
 import { cloudIdentity } from "@attainment/infrastructure/oidc";
@@ -37,6 +38,24 @@ async function checkMutations(
   expect((await write("DELETE", second)).status).toBe(404);
   expect((await write("PUT", first, "Medicina")).status).toBe(409);
   expect((await write("PUT", first, "Anatomía")).status).toBe(200);
+  function units(method: string, caller: Record<string, string>, suffix = "", body?: unknown) {
+    return request(url + "/" + id + "/units" + suffix, {
+      method, headers: { ...caller, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+  }
+  const a = unitDto.parse(await (await units("POST", first, "", { title: "A" })).json());
+  const b = unitDto.parse(await (await units("POST", first, "", { title: "B" })).json());
+  expect((await units("GET", second)).status).toBe(404);
+  expect((await units("POST", second, "", { title: "X" })).status).toBe(404);
+  expect((await units("PUT", second, "/" + a.id, { title: "X" })).status).toBe(404);
+  expect((await units("DELETE", second, "/" + a.id)).status).toBe(404);
+  const order = { ids: [b.id, a.id] };
+  expect((await units("PUT", second, "/order", order)).status).toBe(404);
+  expect(await (await units("PUT", first, "/order", order)).json()).toEqual([b, a]);
+  expect(await (await units("GET", first)).json()).toMatchObject({ units: [b, a] });
+  expect((await write("DELETE", first)).status).toBe(409);
+  expect((await units("DELETE", first, "/" + a.id)).status).toBe(204);
+  expect((await units("DELETE", first, "/" + b.id)).status).toBe(204);
   expect((await write("DELETE", first)).status).toBe(204);
 }
 

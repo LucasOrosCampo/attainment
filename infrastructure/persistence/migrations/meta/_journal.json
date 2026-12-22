@@ -15,6 +15,13 @@
       "when": 1797897081914,
       "tag": "0001_category_appearance",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797938173961,
+      "tag": "0002_study_units",
+      "breakpoints": true
     }
   ]
 }

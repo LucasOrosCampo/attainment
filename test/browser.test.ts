@@ -6,6 +6,8 @@ test("the browser can import use cases and contracts without server dependencies
     stdin: {
       resolveDir: process.cwd(),
       contents: `
+        export * as units from "@attainment/core/units";
+        export * as unitContracts from "@attainment/contracts/units";
         export * from "@attainment/core/categories";
         export * from "@attainment/core/identity";
         export * from "@attainment/contracts/categories";

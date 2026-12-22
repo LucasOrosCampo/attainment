@@ -3,13 +3,14 @@ import { createRootRouteWithContext, createRoute, lazyRouteComponent, Link } fro
 import { AppLayout } from "@/components/app-layout";
 import { Button } from "@/components/ui/button";
 import type { CategoryClient } from "@/lib/categories";
-import { design, home, library, settings, upcoming } from "@/navigation";
+import type { UnitClient } from "@/lib/units";
+import { categoryPath, design, home, library, settings, unitPath, upcoming } from "@/navigation";
 import { Home } from "@/pages/home";
 import { SectionPage } from "@/pages/section";
 import { Settings } from "@/pages/settings";
 import { PreferencesProvider } from "@/preferences";
 
-const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient; categories: CategoryClient }>()({
+const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient; categories: CategoryClient; units: UnitClient }>()({
   component: () => <PreferencesProvider><AppLayout /></PreferencesProvider>,
   notFoundComponent: NotFound,
 });
@@ -25,6 +26,10 @@ const libraryRoute = createRoute({
   path: library.path,
   component: lazyRouteComponent(() => import("@/pages/library")),
 });
+
+const Study = lazyRouteComponent(() => import("@/pages/study"));
+const categoryRoute = createRoute({ getParentRoute: () => rootRoute, path: categoryPath, component: Study });
+const unitRoute = createRoute({ getParentRoute: () => rootRoute, path: unitPath, component: Study });
 
 const sectionRoutes = upcoming.map(section => createRoute({
   getParentRoute: () => rootRoute,
@@ -44,7 +49,7 @@ const designRoutes = import.meta.env.DEV ? [createRoute({
   component: lazyRouteComponent(() => import("@/pages/design-system")),
 })] : [];
 
-export const routeTree = rootRoute.addChildren([homeRoute, libraryRoute, ...sectionRoutes, settingsRoute, ...designRoutes]);
+export const routeTree = rootRoute.addChildren([homeRoute, libraryRoute, categoryRoute, unitRoute, ...sectionRoutes, settingsRoute, ...designRoutes]);
 
 function NotFound() {
   return (

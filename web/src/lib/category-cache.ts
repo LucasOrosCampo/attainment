@@ -1,4 +1,6 @@
 import type { CategoryDto } from "@attainment/contracts/categories";
+import type { UnitCollection } from "@attainment/contracts/units";
+import { unitKey } from "./unit-cache.ts";
 import type { QueryClient } from "@tanstack/react-query";
 
 export const categoryKey = ["categories"] as const;
@@ -15,6 +17,12 @@ export async function applyCategoryChange(client: QueryClient, change: CategoryC
     updated.push(saved);
     return updated.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   });
+  if ("deletedId" in change) {
+    client.removeQueries({ queryKey: unitKey(change.deletedId) });
+  } else {
+    client.setQueryData<UnitCollection>(unitKey(change.saved.id), current =>
+      current && { ...current, category: change.saved });
+  }
   // Closing the editor never depends on the availability of the list endpoint.
   void client.invalidateQueries({ queryKey: categoryKey });
 }

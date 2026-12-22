@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { PanelLeftClose, PanelLeftOpen, Telescope, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { navigation } from "@/navigation";
+import { library, navigation } from "@/navigation";
 import { usePreferences } from "@/preferences";
 
 export function Brand({ onNavigate }: { onNavigate?: () => void }) {
@@ -41,7 +41,7 @@ export function Sidebar({ close }: { close?: () => void }) {
               <h2 className="mb-3 pl-3 text-xs font-semibold tracking-widest text-muted-foreground uppercase">{title}</h2>
             ))}
             {items.map(({ path, label, icon: Icon }) => (
-              <Link key={path} to={path} onClick={close} activeOptions={{ exact: true }}
+              <Link key={path} to={path} onClick={close} activeOptions={{ exact: path !== library.path }}
                 aria-label={label} title={compact ? label : undefined}
                 className={cn(
                   "flex min-h-11 items-center gap-3 rounded-md px-3 text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",

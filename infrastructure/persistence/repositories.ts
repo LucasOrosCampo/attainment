@@ -1,8 +1,10 @@
 import type { CategoryRepository } from "@attainment/core/categories";
 import type { UserRepository } from "@attainment/core/identity";
+import type { UnitRepository } from "@attainment/core/units";
 import { and, eq, ne, notExists } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
-import { categories, users } from "./schema/index.ts";
+import { categories, units, users } from "./schema/index.ts";
+import { unitRepository } from "./units.ts";
 
 const fields = { id: categories.id, name: categories.name, color: categories.color, icon: categories.icon };
 
@@ -13,8 +15,10 @@ function owned(ownerId: string, id: string) {
 export function repositories(db: BaseSQLiteDatabase<"async", unknown>): {
   users: UserRepository;
   categories: CategoryRepository;
+  units: UnitRepository;
 } {
   return {
+    units: unitRepository(db),
     users: {
       async findId({ provider, subject }) {
         const row = await db.select({ id: users.id }).from(users)
@@ -44,8 +48,12 @@ export function repositories(db: BaseSQLiteDatabase<"async", unknown>): {
         return existing ? "duplicate" : "missing";
       },
       async remove(ownerId, id) {
-        const rows = await db.delete(categories).where(owned(ownerId, id)).returning({ id: categories.id });
-        return rows.length === 1;
+        const children = db.select({ id: units.id }).from(units).where(eq(units.categoryId, id));
+        const rows = await db.delete(categories).where(and(owned(ownerId, id), notExists(children)))
+          .returning({ id: categories.id });
+        if (rows.length) return true;
+        const parent = await db.select({ id: categories.id }).from(categories).where(owned(ownerId, id)).get();
+        return parent ? "notEmpty" : false;
       },
       async listByName(ownerId) {
         return db.select(fields).from(categories)

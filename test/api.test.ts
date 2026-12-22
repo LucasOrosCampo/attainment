@@ -6,6 +6,10 @@ test("category responses omit internal fields even if a use case returns them", 
   const internal = { ...category, ownerId: "private" };
   const api = createApi({
     resolveCurrentUser: async () => internal.ownerId,
+    units: {
+      list: async () => null, create: async () => null, update: async () => null,
+      remove: async () => false, reorder: async () => "missing",
+    },
     createCategory: async () => ({ category: internal }),
     updateCategory: async () => ({ category: internal }),
     deleteCategory: async () => true,
