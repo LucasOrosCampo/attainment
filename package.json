@@ -9,6 +9,7 @@
     "dev:web": "npm run dev -w @attainment/web",
     "build:web": "npm run build -w @attainment/web",
     "preview:web": "npm run preview -w @attainment/web",
+    "local": "npm run build:web && npm run start:local",
     "start:local": "node hosts/local/index.ts",
     "start:cloud": "node hosts/cloud/index.ts",
     "build:sites": "node deploy/sites/build-sites.mjs",

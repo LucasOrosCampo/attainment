@@ -1,18 +1,28 @@
-import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdirSync, realpathSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { drizzle } from "drizzle-orm/libsql";
-import { migrate } from "drizzle-orm/libsql/migrator";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 import { repositories } from "../repositories.ts";
+import { migrate } from "./migrate.ts";
+
+const migrationsFolder = fileURLToPath(new URL("../migrations/", import.meta.url));
+const pending = new Map<string, Promise<void>>();
 
 export async function openDatabase(directory: string) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const url = pathToFileURL(resolve(directory, "attainment.db")).href;
-  const db = drizzle(url);
+  const url = pathToFileURL(join(realpathSync(directory), "attainment.db")).href;
+  const db = drizzle({ connection: { url, timeout: 5000 } });
   const close = () => db.$client.close();
   try {
     await db.run("PRAGMA foreign_keys = ON");
-    await migrate(db, { migrationsFolder: fileURLToPath(new URL("../migrations/", import.meta.url)) });
+    // A second synchronous SQLite lock wait on this event loop would block
+    // the first transaction from committing. Share only the in-flight work.
+    if (!pending.has(url)) {
+      const migrations = readMigrationFiles({ migrationsFolder });
+      pending.set(url, migrate(db, migrations).finally(() => pending.delete(url)));
+    }
+    await pending.get(url);
     return { ...repositories(db), close };
   } catch (error) {
     close();

@@ -4,18 +4,25 @@ El workspace `@attainment/web` usa React, Vite y TypeScript estricto. Instala la
 
 | Comando | Resultado |
 | --- | --- |
+| `npm run local` | Compila y sirve la interfaz con SQLite y la API en <http://127.0.0.1:3000/biblioteca> |
 | `npm run dev:web` | Servidor de desarrollo en <http://127.0.0.1:5173/> |
 | `npm run check` | Comprobación de tipos del servidor y del navegador |
 | `npm run build:web` | Comprobación de tipos del cliente y compilación en `web/dist/` |
-| `npm run preview:web` | Vista previa local de los archivos compilados |
+| `npm run preview:web` | Vista previa estática de los archivos compilados, sin API |
 
 La portada funciona por sí sola. Para probar la API durante el desarrollo, ejecuta `npm run start:local` en otra terminal. Vite comprueba el host y el origen antes de reenviar `/api/*` a la API local, que por defecto escucha en `http://127.0.0.1:3000`. El proxy solo se activa en desarrollo.
 
 Si cambias el puerto de la API, define el mismo valor de `PORT` en ambas terminales antes de arrancar cada proceso. Por ejemplo, en Bash ejecuta `PORT=3100 npm run start:local` en una terminal y `PORT=3100 npm run dev:web` en la otra. Vite sigue escuchando en el puerto 5173. Puedes consultar <http://127.0.0.1:5173/api/categories>.
 
+## Biblioteca
+
+En la [biblioteca vacía](../docs/library/vacia.png), elige «Nueva categoría» e introduce un nombre. Puedes seleccionar uno de seis colores y doce iconos. Busca por nombre con o sin tildes. El lápiz permite [editar](../docs/library/editar.png) y la papelera pide [confirmación](../docs/library/eliminar.png). El borrado es permanente.
+
+[Escritorio](../docs/library/categorias.png) · [Tablet](../docs/library/tablet.png) · [Móvil](../docs/library/movil.png)
+
 ## Navegación y apariencia
 
-En [Inicio](../docs/design/inicio.jpg) puedes abrir las secciones desde la barra lateral o los accesos rápidos. Por debajo de 64 rem, la barra se convierte en un [menú táctil](../docs/design/menu-tablet.jpg) y la [portada](../docs/design/movil.jpg) se adapta al ancho disponible. Biblioteca, Plan de estudio, Tarjetas, Exámenes y Progreso tienen rutas propias y muestran «Próximamente» hasta que se conecten sus datos.
+En [Inicio](../docs/design/inicio.jpg) puedes abrir las secciones desde la barra lateral o los accesos rápidos. Por debajo de 64 rem, la barra se convierte en un [menú táctil](../docs/design/menu-tablet.jpg) y la [portada](../docs/design/movil.jpg) se adapta al ancho disponible. Plan de estudio, Tarjetas, Exámenes y Progreso tienen rutas propias y muestran «Próximamente» hasta que se conecten sus datos.
 
 Abre el [buscador de secciones](../docs/design/busqueda.png) con la lupa, `Ctrl+K` o `⌘+K`. Puedes escribir sin tildes, desplazarte con las flechas, abrir una sección con Intro y cerrar con Escape.
 
@@ -37,9 +44,9 @@ Con `npm run dev:web`, abre [Sistema de diseño](http://127.0.0.1:5173/design-sy
 
 ## Acceso a datos
 
-El [host](../hosts/) elegirá cómo acceder a los casos de uso mediante una interfaz común.
+La ruta de Biblioteca recibe un [cliente de categorías](src/lib/categories.ts) a través del contexto del router. TanStack Query gestiona la lista y la actualiza después de cada escritura.
 
-- En local, cloud y Sites, el cliente HTTP usará rutas relativas como `/api/categories` bajo el mismo origen.
+- El cliente HTTP usa rutas relativas como `/api/categories`. En local el servidor sirve también la web. Cloud requiere integrar la identidad OIDC del navegador y Sites requiere empaquetar los archivos estáticos.
 - En modo autónomo, el cliente invocará [los casos de uso](../core/) en el navegador y recibirá los mismos [datos de salida](../contracts/).
 
 El punto de entrada autónomo se ocupará del arranque sin conexión. La interfaz compartida debe poder renderizarse sin importar los controladores de Hono ni las dependencias de Node.js.

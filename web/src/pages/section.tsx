@@ -3,9 +3,9 @@ import { ArrowLeft } from "lucide-react";
 import { SectionIcon } from "@/components/section-icon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import type { Section } from "@/navigation";
+import type { upcoming } from "@/navigation";
 
-export function SectionPage({ section }: { section: Section }) {
+export function SectionPage({ section }: { section: typeof upcoming[number] }) {
   return (
     <Card className="flex min-h-80 flex-col items-center justify-center py-16 text-center">
       <SectionIcon section={section} className="size-14" />

@@ -9,13 +9,15 @@ Cada perfil selecciona los adaptadores de [infraestructura](../infrastructure/),
 | [sites](sites/) | Cloudflare Worker | D1 | Identidad de Sites | HTTP |
 | [standalone](standalone/) | Navegador con PWA | IndexedDB | Propietario local | Llamada directa |
 
-Los tres primeros perfiles montan la [API](../api/) en `/api`. La futura web usará el mismo origen. El perfil autónomo preparará la caché de la aplicación para poder abrirla después de apagar el servidor de instalación. El [ADR 0003](../docs/adr/0003-composicion-por-perfil.md) describe cómo validar ese arranque.
+Los tres primeros perfiles montan la [API](../api/) en `/api`. La web usa el mismo origen que la API. El perfil autónomo preparará la caché de la aplicación para poder abrirla después de apagar el servidor de instalación. El [ADR 0003](../docs/adr/0003-composicion-por-perfil.md) describe cómo validar ese arranque.
 
 ## En tu ordenador
 
 ```sh
-npm run start:local
+npm run local
 ```
+
+Abre <http://127.0.0.1:3000/biblioteca> para gestionar las categorías. El comando compila la web y arranca el servidor. Con `npm run start:local`, Node sirve la compilación existente de `web/dist/` si existe. Sin esa carpeta, arranca la API para trabajar con Vite.
 
 Abre <http://127.0.0.1:3000/api/categories> para ver la lista en JSON. Para añadir una categoría desde otra terminal puedes usar
 
