@@ -27,4 +27,18 @@ Las [rutas de unidades](units.ts) comparten el prefijo `/api/categories/:categor
 
 Para crear o editar envía, por ejemplo, `{"title":"Anatomía","description":"Estudio del corazón"}`. El título admite de 1 a 150 caracteres y la descripción hasta 2000. Si omites la descripción se guarda una cadena vacía. La respuesta incluye también el UUID de la unidad en `id`.
 
-Para reordenar envía `{"ids":["842ac410-d2c9-4294-b75b-2eeaecaa3269"]}` con todos los UUID de la categoría en el orden deseado. Una lista vacía, repetida o con identificadores mal formados produce 400. Si el conjunto de unidades ha cambiado o contiene un UUID ajeno, la API responde 409 y conserva el orden anterior. Vuelve a consultar la lista antes de reintentar.
+### Reordenar sin perder cambios
+
+`PUT /order` exige dos listas. Envía en `expectedIds` los UUID en el orden que recibiste al consultar la categoría y en `ids` esos mismos UUID en el orden deseado. Por ejemplo, para intercambiar dos unidades puedes construir el cuerpo a partir del último listado.
+
+```js
+const expectedIds = units.map(unit => unit.id);
+const ids = [...expectedIds];
+[ids[0], ids[1]] = [ids[1], ids[0]];
+const body = JSON.stringify({ expectedIds, ids });
+```
+
+- **400** si falta una lista, está vacía, hay UUID inválidos o repetidos, o las dos listas contienen conjuntos diferentes.
+- **409** si el orden o la composición actual difieren de `expectedIds`. La escritura se rechaza por completo. Vuelve a consultar la lista y revisa el cambio antes de reintentar.
+
+La secuencia de identificadores sirve de revisión para el control de concurrencia optimista. Cambiar títulos o descripciones mantiene válida la revisión. Si la lista vuelve a tener exactamente los mismos identificadores en el mismo orden, la revisión también vuelve a ser válida.

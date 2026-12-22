@@ -1,5 +1,5 @@
 import {
-  unitCollection, unitDto, unitList, type UnitCollection, type UnitDto, type UnitRequest,
+  unitCollection, unitDto, unitList, type OrderRequest, type UnitCollection, type UnitDto, type UnitRequest,
 } from "@attainment/contracts/units";
 
 export interface UnitClient {
@@ -7,7 +7,7 @@ export interface UnitClient {
   create(categoryId: string, details: UnitRequest): Promise<UnitDto>;
   update(categoryId: string, id: string, details: UnitRequest): Promise<UnitDto>;
   remove(categoryId: string, id: string): Promise<void>;
-  reorder(categoryId: string, ids: string[]): Promise<UnitDto[]>;
+  reorder(categoryId: string, order: OrderRequest): Promise<UnitDto[]>;
 }
 
 export class MissingUnit extends Error {}
@@ -41,8 +41,8 @@ export const httpUnits: UnitClient = {
   async remove(categoryId, id) {
     await request(categoryId, "/" + id, { method: "DELETE" });
   },
-  async reorder(categoryId, ids) {
-    const response = await request(categoryId, "/order", json("PUT", { ids }));
+  async reorder(categoryId, order) {
+    const response = await request(categoryId, "/order", json("PUT", order));
     return unitList.parse(await response.json());
   },
 };

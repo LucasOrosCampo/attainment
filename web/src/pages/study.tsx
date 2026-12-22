@@ -9,7 +9,7 @@ import { UnitDialog, type UnitAction } from "@/components/units/unit-dialog";
 import { UnitList } from "@/components/units/unit-list";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { unitKey } from "@/lib/unit-cache";
+import { unitKey, unitLookup } from "@/lib/unit-cache";
 import { MissingUnit } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import { categoryPath, library, unitPath } from "@/navigation";
@@ -80,50 +80,52 @@ function StudyPage({ categoryId, unitId }: { categoryId: string; unitId?: string
     queryFn: ({ signal }) => client.list(categoryId, signal),
     retry: false,
   });
-  const ordering = useIsMutating({ mutationKey: unitKey(categoryId) }) > 0;
+  const writing = useIsMutating({ mutationKey: unitKey(categoryId) }) > 0;
+  // A modal already makes its opener inert. Keep it focusable when the modal closes.
+  const busy = writing && !action;
   const category = query.data?.category;
   const units = query.data?.units ?? [];
-  const index = units.findIndex(item => item.id === unitId);
-  const unit = units[index];
-  const missing = query.error instanceof MissingUnit || (unitId && query.data && !unit);
+  const { unit, index, state } = unitLookup(query, unitId);
+  const categoryMissing = query.error instanceof MissingUnit && query.fetchStatus === "idle";
+  const missing = categoryMissing || state === "missing";
   const title = missing ? "Página no encontrada" : unit?.title ?? category?.name ?? "Biblioteca";
 
   useEffect(() => {
     document.title = title + " · Attainment";
   }, [title]);
   useLayoutEffect(() => {
-    if (!action && restoreFocus.current) {
+    if (!action && !busy && restoreFocus.current) {
       primary.current?.focus();
       restoreFocus.current = false;
     }
-  }, [action]);
+  }, [action, busy]);
 
   return (
     <>
-      <Breadcrumbs category={query.error instanceof MissingUnit ? undefined : category} unit={unit} />
+      <Breadcrumbs category={categoryMissing ? undefined : category} unit={unit} />
       <div className="@container min-w-0 space-y-6 pt-6 lg:col-span-full lg:pt-8">
         {missing ? (
           <Card className="space-y-5 py-14 text-center">
             <h1 className="text-2xl font-semibold">Página no encontrada</h1>
-            {category && !(query.error instanceof MissingUnit)
+            {category && !categoryMissing
               ? <Link className="text-primary underline" to={categoryPath} params={{ categoryId }}>Volver a la categoría</Link>
               : <Link className="text-primary underline" to={library.path}>Volver a la biblioteca</Link>}
           </Card>
         ) : (
           <>
-            {query.isPending && <Card role="status">Cargando unidades…</Card>}
-            {query.isError && <Card role="alert" className="flex flex-wrap items-center justify-between gap-3">
+            {state === "loading" && <Card role="status">Cargando unidades…</Card>}
+            {state === "error" && <Card role="alert" className="flex flex-wrap items-center justify-between gap-3">
               <p>No se pudieron actualizar las unidades.</p>
               <Button variant="outline" disabled={query.isFetching} onClick={() => query.refetch()}>Reintentar</Button>
             </Card>}
-            {category && <>
+            {category && (!unitId || unit) && state !== "loading" && <>
               <Cover category={category} unit={unit} number={index + 1} />
               {unit ? (
                 <>
                   <section>
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                       <h2 className="text-xl font-semibold tracking-tight">Descripción</h2>
-                      <Button ref={primary} variant="outline" onClick={() => setAction({ kind: "edit", unit })}>
+                      <Button ref={primary} disabled={busy} variant="outline" onClick={() => setAction({ kind: "edit", unit })}>
                         <Pencil /> Editar unidad
                       </Button>
                     </div>
@@ -155,11 +157,11 @@ function StudyPage({ categoryId, unitId }: { categoryId: string; unitId?: string
                     <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
                       Unidades de estudio <span className="rounded-full bg-accent px-2.5 py-0.5 text-sm text-primary">{units.length}</span>
                     </h2>
-                    <Button ref={primary} disabled={ordering} onClick={() => setAction({ kind: "create" })}>
+                    <Button ref={primary} disabled={busy} onClick={() => setAction({ kind: "create" })}>
                       <Plus /> Nueva unidad
                     </Button>
                   </div>
-                  <UnitList category={category} units={units} client={client} onAction={setAction} />
+                  <UnitList busy={busy} category={category} units={units} client={client} onAction={setAction} />
                 </section>
               )}
               {action && <UnitDialog action={action} client={client} categoryId={categoryId} onClose={saved => {

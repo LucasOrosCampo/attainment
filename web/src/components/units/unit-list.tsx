@@ -2,42 +2,44 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, BookOpen, Pencil, Trash2 } from "lucide-react";
-import type { UnitCollection } from "@attainment/contracts/units";
+import type { OrderRequest, UnitCollection } from "@attainment/contracts/units";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { applyUnitChange, unitKey } from "@/lib/unit-cache";
+import { applyUnitChange, unitKey, unitMutation } from "@/lib/unit-cache";
 import { MissingUnit, OrderConflict, type UnitClient } from "@/lib/units";
 import { unitPath } from "@/navigation";
 import type { UnitAction } from "./unit-dialog";
 
 type Props = UnitCollection & {
+  busy: boolean;
   client: UnitClient;
   onAction: (action: UnitAction) => void;
 };
 
-export function UnitList({ category, units, client, onAction }: Props) {
+export function UnitList({ category, units, busy, client, onAction }: Props) {
   const categoryId = category.id;
   const queryClient = useQueryClient();
   const [announcement, setAnnouncement] = useState("");
   const order = useMutation({
-    mutationKey: unitKey(categoryId),
-    mutationFn: async ({ index, offset }: { index: number; offset: number }) => {
-      const ids = units.map(unit => unit.id);
-      const target = index + offset;
-      [ids[index], ids[target]] = [ids[target], ids[index]];
-      return client.reorder(categoryId, ids);
-    },
-    async onSuccess(ordered, { index, offset }) {
-      await applyUnitChange(queryClient, categoryId, { ordered });
-      const position = index + offset;
-      setAnnouncement(ordered[position].title + ", posición " + (position + 1) + " de " + ordered.length);
-    },
+    ...unitMutation(categoryId),
+    mutationFn: (change: OrderRequest) => client.reorder(categoryId, change),
+    onSuccess: (_, change) => applyUnitChange(queryClient, categoryId, { order: change }),
     onError(error) {
       if (error instanceof OrderConflict || error instanceof MissingUnit) {
         void queryClient.invalidateQueries({ queryKey: unitKey(categoryId) });
       }
     },
   });
+
+  function move(index: number, offset: number) {
+    const expectedIds = units.map(unit => unit.id);
+    const ids = [...expectedIds];
+    const target = index + offset;
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    order.mutate({ expectedIds, ids }, {
+      onSuccess: () => setAnnouncement(units[index].title + ", posición " + (target + 1) + " de " + ids.length),
+    });
+  }
 
   if (!units.length) return (
     <Card className="flex flex-col items-center gap-3 py-14 text-center">
@@ -49,12 +51,12 @@ export function UnitList({ category, units, client, onAction }: Props) {
 
   return (
     <>
-      <p className="sr-only" role="status">{order.isPending ? "Guardando orden…" : announcement}</p>
+      <p className="sr-only" role="status">{busy ? "Guardando cambios…" : announcement}</p>
       {order.isError && <p className="mb-4 text-sm text-destructive" role="alert">
         {order.error instanceof OrderConflict ? "La lista ha cambiado. Revisa las unidades y vuelve a intentarlo."
           : "No se pudo guardar el orden. Vuelve a intentarlo."}
       </p>}
-      <ol className="space-y-3" aria-label="Unidades de estudio" aria-busy={order.isPending}>
+      <ol className="space-y-3" aria-label="Unidades de estudio" aria-busy={busy}>
         {units.map((unit, index) => (
           <li key={unit.id}>
             <Card className="flex flex-col gap-3 p-4 @[620px]:flex-row @[620px]:items-center @[620px]:px-5">
@@ -73,11 +75,11 @@ export function UnitList({ category, units, client, onAction }: Props) {
                   {[-1, 1].map(offset => {
                     const up = offset < 0;
                     const label = up ? "Subir" : "Bajar";
-                    const disabled = order.isPending || (up ? index === 0 : index === units.length - 1);
+                    const disabled = busy || (up ? index === 0 : index === units.length - 1);
                     return (
                       <Button key={offset} variant="ghost" size="icon" title={label} aria-label={label + " " + unit.title}
                         className="aria-disabled:cursor-default aria-disabled:opacity-35" aria-disabled={disabled}
-                        onClick={() => { if (!disabled) order.mutate({ index, offset }); }}>
+                        onClick={() => { if (!disabled) move(index, offset); }}>
                         {up ? <ArrowUp /> : <ArrowDown />}
                       </Button>
                     );
@@ -85,9 +87,9 @@ export function UnitList({ category, units, client, onAction }: Props) {
                 </div>
                 <div className="flex @[620px]:border-l @[620px]:pl-2">
                   <Button variant="ghost" size="icon" title="Editar" aria-label={"Editar " + unit.title}
-                    disabled={order.isPending} onClick={() => onAction({ kind: "edit", unit })}><Pencil /></Button>
+                    disabled={busy} onClick={() => onAction({ kind: "edit", unit })}><Pencil /></Button>
                   <Button variant="ghost" size="icon" title="Eliminar" aria-label={"Eliminar " + unit.title}
-                    className="hover:bg-destructive/10 hover:text-destructive" disabled={order.isPending}
+                    className="hover:bg-destructive/10 hover:text-destructive" disabled={busy}
                     onClick={() => onAction({ kind: "delete", unit })}><Trash2 /></Button>
                 </div>
               </div>

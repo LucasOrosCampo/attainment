@@ -49,13 +49,25 @@ async function checkMutations(
   expect((await units("POST", second, "", { title: "X" })).status).toBe(404);
   expect((await units("PUT", second, "/" + a.id, { title: "X" })).status).toBe(404);
   expect((await units("DELETE", second, "/" + a.id)).status).toBe(404);
-  const order = { ids: [b.id, a.id] };
+  const c = unitDto.parse(await (await units("POST", first, "", { title: "C" })).json());
+  const expectedIds = [a.id, b.id, c.id];
+  const order = { expectedIds, ids: [b.id, a.id, c.id] };
   expect((await units("PUT", second, "/order", order)).status).toBe(404);
-  expect(await (await units("PUT", first, "/order", order)).json()).toEqual([b, a]);
-  expect(await (await units("GET", first)).json()).toMatchObject({ units: [b, a] });
+  // Two clients propose different orders based on the same read.
+  const results = await Promise.all([
+    units("PUT", first, "/order", order),
+    units("PUT", first, "/order", { expectedIds, ids: [c.id, b.id, a.id] }),
+  ]);
+  expect(results.map(result => result.status).sort()).toEqual([200, 409]);
+  const winner = results[0].status === 200 ? [b, a, c] : [c, b, a];
+  expect(await results.find(result => result.status === 200)!.json()).toEqual(winner);
+  expect(await (await units("GET", first)).json()).toMatchObject({ units: winner });
+  const retry = { expectedIds: winner.map(unit => unit.id), ids: expectedIds };
+  expect(await (await units("PUT", first, "/order", retry)).json()).toEqual([a, b, c]);
   expect((await write("DELETE", first)).status).toBe(409);
   expect((await units("DELETE", first, "/" + a.id)).status).toBe(204);
   expect((await units("DELETE", first, "/" + b.id)).status).toBe(204);
+  expect((await units("DELETE", first, "/" + c.id)).status).toBe(204);
   expect((await write("DELETE", first)).status).toBe(204);
 }
 

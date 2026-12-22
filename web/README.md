@@ -26,6 +26,8 @@ Abre una categoría y pulsa «Nueva unidad». Introduce un título de hasta 150 
 
 Abre una [unidad](../docs/units/unidad.png) para leer la descripción, editarla o pasar a la anterior o siguiente. La ruta de navegación te permite volver a la categoría o a Biblioteca. Puedes guardar la URL de una unidad aunque cambies su título o posición. La sección Documentos queda preparada para la futura importación de PDF.
 
+Las escrituras de una misma categoría se ejecutan en serie aunque cambies de página. Si otra pestaña ha cambiado la lista mientras la reordenas, la aplicación avisa y consulta el orden actual para que revises el cambio antes de repetirlo.
+
 La papelera de cada unidad pide confirmación. Solo puedes eliminar una categoría cuando esté vacía.
 
 [Categoría vacía](../docs/units/vacia.png) · [Unidades](../docs/units/categoria.png) · [Edición](../docs/units/editar.png) · [Tablet](../docs/units/tablet.png) · [Móvil](../docs/units/movil.png)

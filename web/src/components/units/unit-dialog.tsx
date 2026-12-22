@@ -7,7 +7,7 @@ import {
 } from "@attainment/contracts/units";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { applyUnitChange, unitKey } from "@/lib/unit-cache";
+import { applyUnitChange, unitKey, unitMutation } from "@/lib/unit-cache";
 import { MissingUnit, type UnitClient } from "@/lib/units";
 
 export type UnitAction = { kind: "create" } | { kind: "edit" | "delete"; unit: UnitDto };
@@ -29,6 +29,7 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
     defaultValues: { title: current?.title ?? "", description: current?.description ?? "" },
   });
   const { mutate, isPending, error } = useMutation({
+    ...unitMutation(categoryId),
     mutationFn: async (details: UnitRequest) => {
       if (action.kind === "delete") {
         await client.remove(categoryId, action.unit.id);
@@ -39,10 +40,7 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
         : await client.create(categoryId, details);
       return { saved };
     },
-    async onSuccess(change) {
-      await applyUnitChange(queryClient, categoryId, change);
-      onClose(true);
-    },
+    onSuccess: change => applyUnitChange(queryClient, categoryId, change),
     onError(error) {
       if (error instanceof MissingUnit) void queryClient.invalidateQueries({ queryKey: unitKey(categoryId) });
     },
@@ -59,7 +57,7 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
     <dialog ref={dialog} aria-labelledby="unit-dialog-title"
       onCancel={event => { event.preventDefault(); if (!isPending) onClose(false); }}
       className="m-auto max-h-[92dvh] w-[min(32rem,94vw)] rounded-xl bg-card text-foreground shadow-xl backdrop:bg-black/40">
-      <form className="space-y-5 p-5 sm:p-7" onSubmit={handleSubmit(values => mutate(values))}>
+      <form className="space-y-5 p-5 sm:p-7" onSubmit={handleSubmit(values => mutate(values, { onSuccess: () => onClose(true) }))}>
         <div className="flex items-center justify-between gap-2">
           <h2 id="unit-dialog-title" className="text-xl font-semibold tracking-tight">{title}</h2>
           <Button type="button" size="compact" variant="ghost" aria-label="Cerrar"

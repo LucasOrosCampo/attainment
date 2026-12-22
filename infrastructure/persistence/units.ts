@@ -44,19 +44,17 @@ export function unitRepository(db: BaseSQLiteDatabase<"async", unknown>): UnitRe
         .returning({ id: units.id });
       return rows.length === 1;
     },
-    async reorder(scope, ids) {
-      // A single statement works on SQLite and D1. Only a permutation of the
-      // complete current set can change positions, even during concurrent edits.
+    async reorder(scope, { expectedIds, ids }) {
+      // Compare the ordered IDs in the UPDATE itself. The uncorrelated subquery
+      // reads the original order once, including after deletions leave gaps.
       const order = JSON.stringify(ids);
       const rows = await db.update(units).set({
         position: sql`(SELECT key FROM json_each(${order}) WHERE value = ${units.id})`,
       }).where(and(
         inCategory(scope),
-        sql`(SELECT count(*) FROM units WHERE category_id = ${scope.categoryId}) = ${ids.length}`,
-        sql`NOT EXISTS (
-          SELECT id FROM units WHERE category_id = ${scope.categoryId}
-          EXCEPT SELECT value FROM json_each(${order})
-        )`,
+        sql`(SELECT json_group_array(id) FROM (
+          SELECT id FROM units WHERE category_id = ${scope.categoryId} ORDER BY position
+        )) = ${JSON.stringify(expectedIds)}`,
       )).returning({ ...fields, position: units.position });
       if (!rows.length) {
         const parent = await db.select({ id: categories.id }).from(categories).where(owned(scope)).get();

@@ -5,6 +5,7 @@ export const maxDescriptionLength = 2000;
 export type UnitDetails = { title: string; description: string };
 export type Unit = UnitDetails & { id: string };
 export type UnitCollection = { category: Category; units: Unit[] };
+export type UnitOrder = { expectedIds: string[]; ids: string[] };
 export type UnitScope = { ownerId: string; categoryId: string };
 
 export interface UnitRepository {
@@ -12,7 +13,7 @@ export interface UnitRepository {
   insert(scope: UnitScope, details: UnitDetails): Promise<Unit | null>;
   update(scope: UnitScope, id: string, details: UnitDetails): Promise<Unit | null>;
   remove(scope: UnitScope, id: string): Promise<boolean>;
-  reorder(scope: UnitScope, ids: string[]): Promise<Unit[] | "missing" | "conflict">;
+  reorder(scope: UnitScope, order: UnitOrder): Promise<Unit[] | "missing" | "conflict">;
 }
 
 function normalize(input: UnitDetails) {
@@ -36,9 +37,14 @@ export function unitActions(repository: UnitRepository) {
       return repository.update(scope, id, details);
     },
     remove: (scope: UnitScope, id: string) => repository.remove(scope, id),
-    async reorder(scope: UnitScope, ids: string[]) {
-      if (!ids.length || new Set(ids).size !== ids.length) return "invalid" as const;
-      return repository.reorder(scope, ids);
+    async reorder(scope: UnitScope, order: UnitOrder) {
+      const { ids, expectedIds } = order;
+      const expected = new Set(expectedIds);
+      if (!ids.length || ids.length !== expectedIds.length || expected.size !== ids.length) return "invalid" as const;
+      for (const id of ids) {
+        if (!expected.delete(id)) return "invalid" as const;
+      }
+      return repository.reorder(scope, order);
     },
   };
 }
