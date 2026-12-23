@@ -2,7 +2,7 @@
 
 ## Instalar
 
-1. Ejecuta **Attainment-0.1.0-windows-x64.exe** con tu cuenta normal de Windows. El instalador incluye Node y las dependencias de PDF y OCR. La compilación de evaluación se distribuye sin firma Authenticode. Windows puede mostrar un aviso de editor desconocido.
+1. Descarga el archivo `.exe` para Windows x64 desde [GitHub Releases](https://github.com/LucasOrosCampo/attainment/releases) y ejecútalo con tu cuenta normal de Windows. El instalador incluye Node y las dependencias de PDF y OCR. La compilación de evaluación se distribuye sin firma Authenticode. Windows puede mostrar un aviso de editor desconocido.
 2. Pulsa **Instalar** y luego **Terminar** con **Abrir Attainment** marcado. En próximas sesiones, busca **Attainment** en el menú Inicio. Mantén abierta la ventana de Attainment mientras usas el navegador. Si cierras la pestaña, puedes volver a **http://127.0.0.1:3000**.
 3. En **Inicio**, pulsa **Configurar OpenAI**. En **Ajustes → OpenAI**, pega una clave de la plataforma OpenAI con saldo y pulsa **Guardar y usar OpenAI**. La clave queda cifrada para tu cuenta de Windows. La facturación de la API es independiente de la suscripción de ChatGPT.
 

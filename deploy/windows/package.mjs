@@ -5,7 +5,11 @@ import { parseArgs } from "node:util";
 
 const { values } = parseArgs({ options: {
   node: { type: "string" }, license: { type: "string" }, nsis: { type: "string" }, payload: { type: "boolean" },
+  version: { type: "string", default: "0.1.0" },
 } });
+if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(values.version)) {
+  throw new Error("Provide an installer version in major.minor.patch format.");
+}
 if (!values.payload && (!values.node || !values.license)) {
   throw new Error("Provide --node and --license from the official Node.js Windows x64 distribution.");
 }
@@ -72,9 +76,11 @@ console.log("Payload:", relative(root, source));
 if (!local) {
   await cp(resolve(values.node), join(source, "node.exe"));
   await cp(resolve(values.license), join(source, "Node-LICENSE.txt"));
-  const outputFile = join(output, "Attainment-0.1.0-windows-x64.exe");
+  const outputFile = join(output, "Attainment-" + values.version + "-windows-x64.exe");
   const prefix = process.platform === "win32" ? "/D" : "-D";
-  run(values.nsis ?? "makensis", [prefix + "SOURCE=" + source, prefix + "OUTPUT=" + outputFile,
-    join(import.meta.dirname, "installer.nsi")]);
+  run(values.nsis ?? "makensis", [
+    prefix + "SOURCE=" + source, prefix + "OUTPUT=" + outputFile, prefix + "VERSION=" + values.version,
+    join(import.meta.dirname, "installer.nsi"),
+  ]);
   console.log("Installer:", relative(root, outputFile));
 }

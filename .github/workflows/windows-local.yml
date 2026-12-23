@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [release/windows-local]
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-preview.[0-9]+'
 
 permissions:
   contents: read
@@ -11,6 +14,8 @@ jobs:
   package:
     runs-on: windows-latest
     timeout-minutes: 20
+    outputs:
+      installer: ${{ steps.version.outputs.installer }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,8 +25,23 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build:web
+      - name: Resolve installer version
+        id: version
+        shell: pwsh
+        run: |
+          $version = '0.1.0'
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -cnotmatch '^v(\d+\.\d+\.\d+)(-preview\.\d+)?$') {
+              throw 'Invalid Windows release tag.'
+            }
+            $version = $Matches[1]
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "installer=Attainment-$version-windows-x64.exe" >> $env:GITHUB_OUTPUT
       - name: Build Windows installer
         shell: pwsh
+        env:
+          ATTAINMENT_VERSION: ${{ steps.version.outputs.version }}
         run: |
           $nodePath = (Get-Command node.exe).Source
           $license = Join-Path (Split-Path $nodePath) 'LICENSE'
@@ -30,11 +50,13 @@ jobs:
             choco install nsis --no-progress -y
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          npm run package:windows -- --node $nodePath --license $license --nsis $nsis
+          npm run package:windows -- --version $env:ATTAINMENT_VERSION --node $nodePath --license $license --nsis $nsis
       - name: Install and verify the installed application
         shell: pwsh
+        env:
+          ATTAINMENT_INSTALLER: ${{ steps.version.outputs.installer }}
         run: |
-          $installer = Resolve-Path 'dist/windows/Attainment-0.1.0-windows-x64.exe'
+          $installer = Resolve-Path (Join-Path 'dist/windows' $env:ATTAINMENT_INSTALLER)
           $setup = Start-Process $installer -ArgumentList '/S' -Wait -PassThru
           if ($setup.ExitCode -ne 0) { exit $setup.ExitCode }
           $installed = Join-Path $env:LOCALAPPDATA 'Programs\Attainment'
@@ -56,5 +78,46 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Attainment-Windows-x64
-          path: dist/windows/Attainment-0.1.0-windows-x64.exe
+          path: dist/windows/${{ steps.version.outputs.installer }}
           if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require stable releases to come from main
+        if: ${{ !contains(github.ref_name, '-preview.') }}
+        run: git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/download-artifact@v4
+        with:
+          name: Attainment-Windows-x64
+          path: release
+      - name: Publish the verified installer
+        shell: bash
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATTAINMENT_INSTALLER: ${{ needs.package.outputs.installer }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          checksum="${ATTAINMENT_INSTALLER%.exe}.sha256"
+          sha256sum "$ATTAINMENT_INSTALLER" > "$checksum"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$ATTAINMENT_INSTALLER" "$checksum" --repo "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --draft=false --repo "$GITHUB_REPOSITORY"
+          else
+            options=()
+            if [[ "$tag" == *-preview.* ]]; then
+              options+=(--prerelease --latest=false)
+            fi
+            gh release create "$tag" "$ATTAINMENT_INSTALLER" "$checksum" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "Attainment $tag para Windows" --generate-notes "${options[@]}" \
+              --notes "Instalador para Windows 11 x64 verificado en GitHub Actions. Incluye Node, PDF y OCR. [Guía de instalación y prueba](https://github.com/$GITHUB_REPOSITORY/blob/$tag/deploy/windows/PRUEBA.md). Compilación sin firma Authenticode."
+          fi

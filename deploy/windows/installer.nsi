@@ -3,7 +3,7 @@ Unicode true
 !include "LogicLib.nsh"
 !include "x64.nsh"
 
-Name "Attainment 0.1.0"
+Name "Attainment ${VERSION}"
 BrandingText "Attainment"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\Attainment"
@@ -45,7 +45,7 @@ Section "Attainment"
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
   CreateShortcut "$SMPROGRAMS\Attainment.lnk" "$INSTDIR\Attainment.cmd" "" "$INSTDIR\Attainment.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AttainmentLocal" "DisplayName" "Attainment"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AttainmentLocal" "DisplayVersion" "0.1.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AttainmentLocal" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AttainmentLocal" "DisplayIcon" "$INSTDIR\Attainment.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AttainmentLocal" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AttainmentLocal" "NoModify" 1

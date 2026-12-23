@@ -79,7 +79,7 @@ El perfil local guarda los datos en `~/.attainment-web/attainment.db`. Consulta 
 
 ### Instalación local en Windows 11
 
-Consulta la [guía de instalación y prueba](deploy/windows/PRUEBA.md). El instalador incluye Node, SQLite y los recursos de OCR. En el host local puedes configurar OpenAI desde Ajustes. En Windows, la clave se cifra con DPAPI para la cuenta actual. En otros sistemas, la clave introducida desde Ajustes dura hasta cerrar el host.
+Descarga el instalador Windows x64 desde [GitHub Releases](https://github.com/LucasOrosCampo/attainment/releases) y sigue la [guía de instalación y prueba](deploy/windows/PRUEBA.md). El instalador incluye Node, SQLite y los recursos de OCR. En el host local puedes configurar OpenAI desde Ajustes. En Windows, la clave se cifra con DPAPI para la cuenta actual. En otros sistemas, la clave introducida desde Ajustes dura hasta cerrar el host.
 
 ### IA en el servidor Node
 
