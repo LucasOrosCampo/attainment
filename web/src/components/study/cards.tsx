@@ -1,22 +1,37 @@
+import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Layers } from "lucide-react";
-import { cardDto, draft, saveCards, manual, type StudyCard, type Batch } from "@attainment/contracts/cards";
+import { saveCards, manual, type Batch, type CardChange, type StudyCard } from "@attainment/contracts/cards";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { DocumentLocation } from "@/lib/document-cache";
-import { request, unitUrl, useStudyWrite } from "@/lib/study";
+import { cardKey } from "@/lib/cards";
+import { useStudyWrite } from "@/lib/study";
 import { downloadDeck } from "@/lib/anki";
 import { Generator } from "./generator";
 import { Review, status } from "./review";
 
-const rows = cardDto.array();
+type Write = { batch: Batch } | { remove: string } |
+  { manual: Pick<StudyCard, "id" | "front" | "back"> } | { id: string; change: CardChange };
+const isReview = (write: Write) => "change" in write && (write.change.action === "grade" || write.change.action === "undo");
 
 export function Cards({ location, title }: { location: DocumentLocation; title: string }) {
-  const url = unitUrl(location) + "/cards";
-  const query = useQuery({ queryKey: [url], queryFn: async ({ signal }) => rows.parse(await request(url, "GET", undefined, signal)) });
+  const client = useRouter().options.context.cards;
+  const key = cardKey(location);
+  const cache = useQueryClient();
+  const query = useQuery({ queryKey: key, queryFn: ({ signal }) => client.list(location, signal) });
   const cards = query.data ?? [];
-  const write = useStudyWrite(url, data => rows.parse(data));
+  const write = useStudyWrite<StudyCard, Write>(key, async action => {
+    if ("batch" in action) return client.save(location, action.batch);
+    if ("manual" in action) return client.manual(location, action.manual);
+    if ("change" in action) return client.change(location, action.id, action.change);
+    await client.remove(location, action.remove);
+    return action.remove;
+  }, {
+    revalidate: action => !isReview(action),
+    accept: (current, incoming) => incoming.version >= current.version,
+  });
   const [creating, create] = useState(false);
   const [batch, preview] = useState<Batch>();
   const [editor, edit] = useState<StudyCard | { id: string }>();
@@ -34,7 +49,7 @@ export function Cards({ location, title }: { location: DocumentLocation; title: 
       </div>
     </header>
     {query.isError && <Button variant="outline" onClick={() => query.refetch()}>Reintentar carga de tarjetas</Button>}
-    {write.error && <p role="alert">{write.error.message}</p>}
+    {write.error && write.variables && !isReview(write.variables) && <p role="alert">{write.error.message}</p>}
     {editor && <Card key={editor.id}>
       <form className="space-y-3" onInput={event => {
         if (event.target instanceof HTMLTextAreaElement) {
@@ -51,8 +66,8 @@ export function Cards({ location, title }: { location: DocumentLocation; title: 
         }
         const { front, back } = parsed.data;
         write.mutate("version" in editor ?
-          { path: "/" + editor.id, data: { action: "edit", front, back, version: editor.version } } :
-          { path: "/manual", data: parsed.data }, { onSuccess: () => edit(undefined) });
+          { id: editor.id, change: { action: "edit", front, back, version: editor.version } } :
+          { manual: parsed.data }, { onSuccess: () => edit(undefined) });
       }}>
         <label className="block">Pregunta<textarea name="front" autoFocus required maxLength={300}
           defaultValue={"front" in editor ? editor.front : ""} className="block w-full rounded-md border border-input p-2" /></label>
@@ -62,9 +77,18 @@ export function Cards({ location, title }: { location: DocumentLocation; title: 
         <Button type="button" variant="ghost" onClick={() => edit(undefined)}>Cancelar</Button>
       </form>
     </Card>}
-    {!!cards.length && <Review cards={cards} write={write} />}
+    <Review cards={cards} location={location} client={client} busy={write.isPending}
+      change={async (id, change) => {
+        const result = await write.mutateAsync({ id, change });
+        if (typeof result === "string" || !result[0]) throw new Error("No se pudo registrar la valoración.");
+        return result[0];
+      }}
+      refresh={async () => !(await query.refetch()).isError}
+      reconcile={latest => cache.setQueryData<StudyCard[]>(key, previous => previous?.map(card =>
+        card.id === latest.id && card.version < latest.version ? latest : card))}
+    />
     {creating && !batch && <Generator location={location} label="Generar tarjetas" generate={async (selection, signal) => {
-      const result = draft.array().parse(await request(url + "/preview", "POST", selection, signal));
+      const result = await client.preview(location, selection, signal);
       if (!signal.aborted) preview({ documentId: selection.documentId, cards: result.map(card => ({ ...card, id: crypto.randomUUID() })) });
     }} />}
     {batch && <Card className="space-y-4">
@@ -80,9 +104,12 @@ export function Cards({ location, title }: { location: DocumentLocation; title: 
         <Button variant="ghost" onClick={() => preview(batch.cards.length > 1 ?
           { ...batch, cards: batch.cards.filter(c => c.id !== card.id) } : undefined)}>Quitar</Button>
       </fieldset>)}
-      <Button disabled={write.isPending || !valid.success} onClick={() => write.mutate({ data: valid.data }, {
-        onSuccess() { preview(undefined); create(false); },
-      })}>Guardar tarjetas</Button>
+      <Button disabled={write.isPending || !valid.success} onClick={() => {
+        if (!valid.success) return;
+        write.mutate({ batch: valid.data }, {
+          onSuccess() { preview(undefined); create(false); },
+        });
+      }}>Guardar tarjetas</Button>
     </Card>}
     {!!cards.length && <details className="rounded-lg border bg-card p-4">
       <summary className="cursor-pointer font-semibold">Ver tarjetas guardadas</summary>
@@ -93,11 +120,11 @@ export function Cards({ location, title }: { location: DocumentLocation; title: 
         <p className="text-sm">{status(card)} · {card.reviews} repasos · {card.lapses} olvidos</p>
         <Button variant="ghost" disabled={write.isPending} onClick={() => edit(card)}>Editar tarjeta</Button>
         <Button variant="ghost" disabled={write.isPending} onClick={() => write.mutate({
-          path: "/" + card.id, data: { version: card.version, action: card.suspended ? "resume" : "suspend" },
+          id: card.id, change: { version: card.version, action: card.suspended ? "resume" : "suspend" },
         })}>{card.suspended ? "Reactivar" : "Suspender"}</Button>
         <Button variant="ghost" disabled={write.isPending} onClick={() => {
           if (confirm("¿Reiniciar el progreso de esta tarjeta?")) write.mutate({
-            path: "/" + card.id, data: { action: "reset", version: card.version },
+            id: card.id, change: { action: "reset", version: card.version },
           });
         }}>Reiniciar progreso</Button>
         <Button variant="ghost" disabled={write.isPending} onClick={() => {

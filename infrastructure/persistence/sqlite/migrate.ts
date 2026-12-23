@@ -13,10 +13,11 @@ export async function migrate(db: LibSQLDatabase, migrations: MigrationMeta[]) {
       await tx.run(sql`CREATE TABLE IF NOT EXISTS __drizzle_migrations (
         id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric
       )`);
-      const [last] = await tx.all<{ created_at: number }>(
-        sql`SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1`,
-      );
-      const unapplied = migrations.filter(migration => !last || migration.folderMillis > last.created_at);
+      const applied = await tx.all<{ created_at: number }>(sql`SELECT created_at FROM __drizzle_migrations`);
+      // A checked-out branch may have applied the review migration before the document migrations.
+      // Keep each migration's original timestamp when renumbering its file.
+      const appliedTimes = new Set(applied.map(row => row.created_at));
+      const unapplied = migrations.filter(migration => !appliedTimes.has(migration.folderMillis));
       if (!unapplied.length) return;
 
       for (const migration of unapplied) {

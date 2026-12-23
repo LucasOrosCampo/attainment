@@ -1,15 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { deckDto } from "@attainment/contracts/cards";
+import { Link, useRouter } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { request } from "@/lib/study";
 import { unitPath } from "@/navigation";
 
 export default function Decks() {
+  const client = useRouter().options.context.cards;
   const query = useQuery({
     queryKey: ["practice", "cards"], refetchInterval: 60000,
-    queryFn: async ({ signal }) => deckDto.array().parse(await request("/api/cards", "GET", undefined, signal)),
+    queryFn: ({ signal }) => client.decks(signal),
   });
   return <div className="space-y-4">
     <h2 className="text-xl font-semibold">Mazos por unidad</h2>

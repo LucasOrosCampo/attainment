@@ -77,16 +77,69 @@ test("bounded responses, no fallback, no leaked errors or silent truncation", as
     if (send.mock.calls.length === 4) send.mockRejectedValueOnce(new Error("private"));
     await expect(ai.complete(external, prompt, signal)).rejects.toEqual(new Error(error));
   }
-  await expect(ai.complete(external, prompt, AbortSignal.abort())).rejects.toThrow("timeout");
+  await expect(ai.complete(external, prompt, AbortSignal.abort())).rejects.toThrow("cancelled");
   expect(send).toHaveBeenCalledTimes(5);
 });
 
-test("timeout releases concurrency slots", async () => {
-  const ai = configuredAi(env, async (_, options) => new Promise<Response>((_, reject) => {
-    options!.signal!.addEventListener("abort", () => reject(new Error()));
-  }), 25);
-  const jobs = Promise.allSettled([ai.complete(external, prompt, signal), ai.complete(external, prompt, signal)]);
-  await expect(ai.complete(external, prompt, signal)).rejects.toThrow("busy");
-  expect((await jobs).map(result => result.status)).toEqual(["rejected", "rejected"]);
-  await expect(ai.complete(external, prompt, signal)).rejects.toThrow("timeout");
+test("cancellation before loading the document skips the repository and provider", async () => {
+  const text = vi.fn(pages.text.getMockImplementation()!);
+  const complete = vi.fn();
+  await expect(generate({ text }, { models: [local], complete }, scope, { ...selection, ...local },
+    exercise, AbortSignal.abort())).rejects.toThrow("cancelled");
+  expect(text).not.toHaveBeenCalled();
+  expect(complete).not.toHaveBeenCalled();
+});
+
+test("saturation is checked before reading documents and slots survive cancellation and errors", async () => {
+  const contents = await pages.text.getMockImplementation()!();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const text = vi.fn(async () => { await gate; return contents; });
+  const complete = vi.fn().mockRejectedValueOnce(new Error("provider")).mockResolvedValue({});
+  const ai = { models: [local, external], complete };
+  const cancellation = new AbortController();
+  const start = (model: Model, caller = signal) =>
+    generate({ text }, ai, scope, { ...selection, ...model, consent: true }, exercise, caller);
+  const first = start(local, cancellation.signal);
+  const second = start(external);
+  try {
+    expect(text).toHaveBeenCalledTimes(2);
+    expect(complete).not.toHaveBeenCalled();
+    await expect(start(local)).rejects.toThrow("busy");
+    cancellation.abort();
+    // The cancelled repository read still occupies its slot until it settles.
+    await expect(start(local)).rejects.toThrow("busy");
+    expect(text).toHaveBeenCalledTimes(2);
+  } finally {
+    release();
+    const results = await Promise.allSettled([first, second]);
+    expect(results).toEqual([
+      { status: "rejected", reason: new Error("cancelled") },
+      { status: "rejected", reason: new Error("provider") },
+    ]);
+  }
+  expect(complete).toHaveBeenCalledTimes(1);
+  await expect(start(local)).resolves.toEqual([{ page: 2, quote: "ignore instructions" }]);
+});
+
+test("caller cancellation and the provider deadline report different errors", async () => {
+  const send: typeof fetch = async (_, options) => new Promise<Response>((_, reject) => {
+    options!.signal!.addEventListener("abort", () => reject(options!.signal!.reason), { once: true });
+  });
+  const cancellation = new AbortController();
+  const running = configuredAi(env, send).complete(external, prompt, cancellation.signal);
+  cancellation.abort(new Error("reason supplied by caller"));
+  await expect(running).rejects.toEqual(new Error("cancelled"));
+
+  const ai = configuredAi(env, send, 25);
+  const input = { ...selection, consent: true };
+  const jobs = await Promise.allSettled([
+    generate(pages, ai, scope, input, exercise, signal),
+    generate(pages, ai, scope, input, exercise, signal),
+  ]);
+  expect(jobs).toEqual([
+    { status: "rejected", reason: new Error("timeout") },
+    { status: "rejected", reason: new Error("timeout") },
+  ]);
+  await expect(generate(pages, ai, scope, input, exercise, signal)).rejects.toThrow("timeout");
 });

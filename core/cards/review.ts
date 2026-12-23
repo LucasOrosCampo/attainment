@@ -35,15 +35,22 @@ export function changeCard(card: Card, change: Change, now: number): Card | null
   return next;
 }
 
-export function present(card: Card, now = Date.now()) {
+export function present(card: Card) {
   const { progress, ...fields } = card;
   const current = progress?.current;
-  const due = current?.due ?? 0;
-  const at = Math.max(now, due);
-  const choices = algorithm.repeat(current ?? createEmptyCard(at), at);
   return {
-    ...fields, due, reviews: current?.reps ?? 0, lapses: current?.lapses ?? 0,
+    ...fields, due: current?.due ?? 0, reviews: current?.reps ?? 0, lapses: current?.lapses ?? 0,
     undo: progress?.previous !== undefined,
-    intervals: ([1, 2, 3, 4] as const).map(grade => choices[grade].card.due.getTime() - at),
+  };
+}
+
+export function estimateReview(card: Card, now: number) {
+  const current = card.progress?.current;
+  const summary = present(card);
+  if (summary.suspended || summary.due > now) return { card: summary, intervals: null };
+  const choices = algorithm.repeat(current ?? createEmptyCard(now), now);
+  return {
+    card: summary,
+    intervals: ([1, 2, 3, 4] as const).map(grade => choices[grade].card.due.getTime() - now),
   };
 }

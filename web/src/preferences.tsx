@@ -7,10 +7,13 @@ type Preferences = {
   setTheme: (theme: Theme) => void;
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
+  preferredModel: string | null;
+  setPreferredModel: (model: string) => void;
 };
 
 const PreferencesContext = createContext<Preferences | null>(null);
 const darkMode = window.matchMedia("(prefers-color-scheme: dark)");
+const modelKey = "attainment:ai:model";
 
 function readPreference(key: string) {
   try {
@@ -26,6 +29,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     return saved === "light" || saved === "dark" ? saved : "system";
   });
   const [collapsed, setCollapsed] = useState(() => readPreference("attainment.collapsed") === "true");
+  const [preferredModel, setPreferredModel] = useState(() => readPreference(modelKey));
   const [systemDark, setSystemDark] = useState(darkMode.matches);
   const dark = theme === "system" ? systemDark : theme === "dark";
 
@@ -48,8 +52,17 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }
   }, [theme, collapsed]);
 
+  useEffect(() => {
+    if (preferredModel === null) return;
+    try {
+      localStorage.setItem(modelKey, preferredModel);
+    } catch {
+      // Preferences remain available in memory when storage is disabled.
+    }
+  }, [preferredModel]);
+
   return (
-    <PreferencesContext value={{ theme, dark, setTheme, collapsed, setCollapsed }}>
+    <PreferencesContext value={{ theme, dark, setTheme, collapsed, setCollapsed, preferredModel, setPreferredModel }}>
       {children}
     </PreferencesContext>
   );

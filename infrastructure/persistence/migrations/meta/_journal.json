@@ -47,8 +47,22 @@
     {
       "idx": 6,
       "version": "6",
+      "when": 1797984349929,
+      "tag": "0006_card_document_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797985162297,
+      "tag": "0007_deleted_card_ids",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
       "when": 1797978477606,
-      "tag": "0006_card_review",
+      "tag": "0008_card_review",
       "breakpoints": true
     }
   ]

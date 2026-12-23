@@ -23,7 +23,14 @@ export const deckDto = z.object({
 });
 export const cardDto = manual.extend({
   document: z.string(), page: version, quote: z.string(), version, suspended: z.boolean(),
-  due: version, reviews: version, lapses: version, undo: z.boolean(), intervals: version.array().length(4),
+  due: version, reviews: version, lapses: version, undo: z.boolean(),
 }).strip();
+export const reviewEstimate = z.object({
+  card: cardDto,
+  intervals: z.tuple([version, version, version, version]).nullable(),
+});
 export type StudyCard = z.infer<typeof cardDto>;
+export type CardDeck = z.infer<typeof deckDto>;
+export type ReviewEstimate = z.infer<typeof reviewEstimate>;
+export type CardChange = z.infer<typeof changeCard>;
 export type Batch = z.infer<typeof saveCards>;
