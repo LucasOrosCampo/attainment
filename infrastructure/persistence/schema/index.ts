@@ -46,6 +46,8 @@ export const cards = sqliteTable("cards", {
   id: text().primaryKey(),
   unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "restrict" }),
   document: text().notNull(),
+  // Keep the original ID after deletion. Earlier rows have unknown provenance.
+  documentId: text("document_id"),
   front: text().notNull(),
   back: text().notNull(),
   page: integer().notNull(),
@@ -54,6 +56,12 @@ export const cards = sqliteTable("cards", {
   suspended: integer({ mode: "boolean" }).notNull().default(false),
   progress: text({ mode: "json" }).$type<import("@attainment/core/cards").Progress>(),
 }, table => [index("cards_unit").on(table.unitId)]);
+
+// Keep only consumed IDs after deletion. Removing the unit also removes these records.
+export const deletedCardIds = sqliteTable("deleted_card_ids", {
+  id: text().primaryKey(),
+  unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "cascade" }),
+}, table => [index("deleted_card_ids_unit").on(table.unitId)]);
 
 export const exams = sqliteTable("exams", {
   id: text().primaryKey(),
@@ -71,3 +79,9 @@ export const attempts = sqliteTable("exam_attempts", {
   score: integer().notNull(),
   answers: text({ mode: "json" }).$type<number[]>().notNull(),
 }, table => [index("attempts_exam").on(table.examId)]);
+
+// Keep consumed creation IDs after deleting an exam or its PDF.
+export const examCreations = sqliteTable("exam_creations", {
+  id: text().primaryKey(),
+  unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "cascade" }),
+}, table => [index("exam_creations_unit").on(table.unitId)]);

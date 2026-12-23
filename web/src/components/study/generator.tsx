@@ -27,12 +27,13 @@ export function Generator({ location, label, generate }: Props) {
   const controller = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const permission = JSON.stringify([doc?.id, models.selected?.provider, models.selected?.model]);
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => authorize(""), [permission]);
   if (!doc) return <p className="text-sm text-muted-foreground">Necesitas un PDF disponible en esta unidad.</p>;
 
-  const permission = JSON.stringify([doc.id, models.selected?.model]);
   return <Card className="space-y-4">
-    <fieldset disabled={pending} className="min-w-0"><ModelSelect state={models} /></fieldset>
+    <fieldset disabled={pending} className="min-w-0"><ModelSelect state={models} onChange={() => authorize("")} /></fieldset>
     <form className="space-y-4" onSubmit={async event => {
       event.preventDefault();
       if (controller.current || !models.selected) return;

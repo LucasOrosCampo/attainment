@@ -10,6 +10,7 @@ export interface ExamRepository {
   index(ownerId: string): Promise<{ unitId: string; categoryId: string; title: string; category: string; total: number }[]>;
   list(scope: DocumentScope): Promise<(Exam & { attempts: Omit<Attempt, "answers">[] })[] | null>;
   find(scope: DocumentScope, id: string): Promise<Exam | null>;
+  creation(scope: DocumentScope, id: string): Promise<Exam | "examDeleted" | null>;
   insert(scope: DocumentScope, id: string, selection: Selection, items: Question[]): Promise<void>;
   record(scope: DocumentScope, examId: string, attempt: Attempt): Promise<void>;
   result(scope: DocumentScope, examId: string, attemptId: string): Promise<Attempt | null>;
@@ -22,13 +23,13 @@ export function examActions(repo: ExamRepository, docs: DocumentRepository, ai?:
   return {
     list: repo.list, index: repo.index, remove: repo.remove,
     async create(scope: DocumentScope, id: string, selection: Selection, parse: Exercise<Question>["parse"], signal: AbortSignal) {
-      if (!ai) return "model";
       const key = JSON.stringify([scope.ownerId, scope.unitId, id]);
       if (generating.has(key)) throw new GenerationError("busy");
       generating.add(key);
       try {
-        let exam = await repo.find(scope, id);
+        let exam = await repo.creation(scope, id);
         if (!exam) {
+          if (!ai) return "model";
           const items = await generate(docs, ai, scope, selection, {
             instruction: [
               "Añade question (pregunta de máximo 400 caracteres), options (lista de cuatro textos distintos de máximo 250 caracteres),",
@@ -37,10 +38,11 @@ export function examActions(repo: ExamRepository, docs: DocumentRepository, ai?:
             ].join(" "),
             parse, key: item => item.question,
           }, signal);
-          signal.throwIfAborted();
+          if (signal.aborted) throw new GenerationError("cancelled");
           await repo.insert(scope, id, selection, items);
-          exam = await repo.find(scope, id);
+          exam = await repo.creation(scope, id);
         }
+        if (exam === "examDeleted") return exam;
         if (!exam || JSON.stringify(exam.selection) !== JSON.stringify(selection)) return "conflict";
         return exam;
       } finally {

@@ -5,7 +5,9 @@ import { examDto, resultDto, type Exam, type Result } from "@attainment/contract
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { DocumentLocation } from "@/lib/document-cache";
-import { request, unitUrl, useStudyWrite } from "@/lib/study";
+import { useStudyWrite } from "@/lib/study";
+import { request, unitUrl } from "@/lib/study-http";
+import { finishExamSubmission, type ExamSubmission } from "@/lib/exam-submission";
 import { Generator } from "./generator";
 
 const time = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
@@ -23,7 +25,10 @@ export function Exams({ location }: { location: DocumentLocation }) {
   const cache = useQueryClient();
   const query = useQuery({ queryKey: [url], queryFn: async ({ signal }) =>
     list.parse(await request(url, "GET", undefined, signal)) });
-  const write = useStudyWrite(url, data => list.parse(data));
+  const write = useStudyWrite<Exam, string>([url], async id => {
+    await request(url + "/" + encodeURIComponent(id), "DELETE");
+    return id;
+  });
   const [creating, create] = useState(false);
   const retry = useRef<{ id: string; input: string } | null>(null);
   const [active, open] = useState<{ exam: Exam; attempt?: string }>();
@@ -31,7 +36,10 @@ export function Exams({ location }: { location: DocumentLocation }) {
   return <section id="examenes" className="space-y-4 [overflow-wrap:anywhere]">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-xl font-semibold">Exámenes QCM</h2>
-      {!active && <Button variant="outline" onClick={() => create(!creating)}>
+      {!active && <Button variant="outline" onClick={() => {
+        if (!creating) retry.current = null;
+        create(!creating);
+      }}>
         <ClipboardCheck /> {creating ? "Cerrar generador" : "Nuevo examen"}
       </Button>}
     </header>
@@ -60,7 +68,7 @@ export function Exams({ location }: { location: DocumentLocation }) {
       <div className="flex flex-wrap gap-2">
         <Button disabled={write.isPending} onClick={() => open({ exam })}>{exam.attempts.length ? "Volver a intentar" : "Empezar examen"}</Button>
         <Button variant="ghost" disabled={write.isPending} onClick={() => {
-          if (confirm("¿Eliminar el examen y todos sus intentos?")) write.mutate({ remove: exam.id });
+          if (confirm("¿Eliminar el examen y todos sus intentos?")) write.mutate(exam.id);
         }}>Eliminar examen</Button>
       </div>
       {!!exam.attempts.length && <details>
@@ -83,6 +91,7 @@ function Paper({ exam, attempt, url, close }: { exam: Exam; attempt?: string; ur
   const heading = useRef<HTMLHeadingElement>(null);
   const [id] = useState(() => crypto.randomUUID());
   const [answers, answer] = useState<number[]>(() => exam.items.map(() => -1));
+  const [submission, setSubmission] = useState<ExamSubmission>();
   const [marked, mark] = useState<Result>();
   const history = useQuery({
     enabled: !!attempt, queryKey: [url, exam.id, attempt],
@@ -90,9 +99,10 @@ function Paper({ exam, attempt, url, close }: { exam: Exam; attempt?: string; ur
   });
   const result = marked ?? history.data;
   const submit = useMutation({
-    mutationFn: async () => resultDto.parse(await request(path, "POST", { id, answers })),
+    mutationFn: ({ snapshot, recover }: { snapshot: ExamSubmission; recover: boolean }) =>
+      finishExamSubmission(path, snapshot, recover),
     async onSuccess(result) {
-      const { score, submitted } = result;
+      const { id, score, submitted } = result;
       await update(cache, url, rows => rows.map(row => row.id !== exam.id || row.attempts.some(a => a.id === id)
         ? row : { ...row, attempts: [{ id, score, submitted }, ...row.attempts] }));
       mark(result);
@@ -110,20 +120,29 @@ function Paper({ exam, attempt, url, close }: { exam: Exam; attempt?: string; ur
         {result ? "Resultado · " + result.score + "/" + exam.items.length : exam.document}
       </h3>
       <Button variant="outline" disabled={submit.isPending} onClick={() => {
-        if (result || !count || confirm("¿Salir sin guardar las respuestas?")) close();
+        if (result || !count || confirm(submission
+          ? "El intento puede haberse guardado. ¿Salir y comprobar el historial?"
+          : "¿Salir sin guardar las respuestas?")) close();
       }}>Volver a exámenes</Button>
     </div>
     {attempt && !result ? history.isError ?
       <Button onClick={() => history.refetch()}>Reintentar revisión</Button> : <p role="status">Cargando intento…</p> :
       <form className="space-y-6" onSubmit={event => {
         event.preventDefault();
-        if (!result && !submit.isPending && count === exam.items.length) submit.mutate();
+        if (result || submit.isPending) return;
+        if (submission) {
+          submit.mutate({ snapshot: submission, recover: true });
+        } else if (count === exam.items.length) {
+          const snapshot = { id, answers: [...answers] };
+          setSubmission(snapshot);
+          submit.mutate({ snapshot, recover: false });
+        }
       }}>
         {!result && <p role="status">Respondidas · {count} de {exam.items.length}. Una respuesta por pregunta</p>}
         {exam.items.map((item, index) => {
-          const selected = result?.answers[index] ?? answers[index];
+          const selected = result?.answers[index] ?? submission?.answers[index] ?? answers[index];
           const feedback = result?.items[index];
-          return <fieldset key={index} disabled={!!result || submit.isPending} className="min-w-0 space-y-3">
+          return <fieldset key={index} disabled={!!result || !!submission} className="min-w-0 space-y-3">
             <legend className="mb-3 font-semibold">{index + 1}. {item.question}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {item.options.map((option, i) => <label key={i}
@@ -141,8 +160,10 @@ function Paper({ exam, attempt, url, close }: { exam: Exam; attempt?: string; ur
             </div>}
           </fieldset>;
         })}
-        {submit.error && <p role="alert">{submit.error.message}</p>}
-        {!result && <Button type="submit" disabled={count !== exam.items.length || submit.isPending}>Corregir examen</Button>}
+        {submit.error && <p role="alert">No se pudo confirmar la entrega. Puedes recuperarla con las mismas respuestas.</p>}
+        {!result && <Button type="submit" disabled={count !== exam.items.length || submit.isPending}>
+          {submit.isPending ? "Comprobando entrega…" : submission ? "Recuperar entrega" : "Corregir examen"}
+        </Button>}
       </form>}
   </Card>;
 }

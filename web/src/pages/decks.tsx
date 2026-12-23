@@ -1,21 +1,20 @@
+import { request } from "@/lib/study-http";
 import { indexDto } from "@attainment/contracts/exams";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { deckDto } from "@attainment/contracts/cards";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { request } from "@/lib/study";
 import { unitPath } from "@/navigation";
 
 export default function Decks() {
+  const client = useRouter().options.context.cards;
   const quizzes = useLocation({ select: location => location.pathname.replace(/\/$/, "") === "/examenes" });
   const resource = quizzes ? "exams" : "cards";
   const query = useQuery({
     queryKey: ["practice", resource], refetchInterval: 60000,
-    queryFn: async ({ signal }) => {
-      const rows = await request("/api/" + resource, "GET", undefined, signal);
-      return quizzes ? indexDto.array().parse(rows) : deckDto.array().parse(rows);
-    },
+    queryFn: async ({ signal }) => quizzes
+      ? indexDto.array().parse(await request("/api/exams", "GET", undefined, signal))
+      : client.decks(signal),
   });
   return <div className="space-y-4">
     <h2 className="text-xl font-semibold">{quizzes ? "Exámenes por unidad" : "Mazos por unidad"}</h2>

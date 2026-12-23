@@ -75,3 +75,22 @@ test("parallel retries never start a second generation in the same process", asy
   expect((await call("/exams", input)).status).toBe(201);
   expect(complete).toHaveBeenCalledTimes(1);
 });
+
+test("replaying a deleted exam stays rejected after restart without contacting AI", async ({ onTestFinished }) => {
+  const fixture = await setupStudy([item]);
+  const { call, selection, restart, close, complete, scope } = fixture;
+  onTestFinished(close);
+  const input = { id: crypto.randomUUID(), selection };
+  expect((await call("/exams", input)).status).toBe(201);
+  expect((await call("/exams/" + input.id, undefined, false, "DELETE")).status).toBe(204);
+  await restart();
+  const replay = await call("/exams", input);
+  expect(replay.status).toBe(409);
+  expect(await replay.json()).toEqual({ error: "examDeleted" });
+  expect((await call("/exams", input, true)).status).toBe(404);
+  expect(complete).toHaveBeenCalledTimes(1);
+  // A generation already in flight in another process must not restore the exam either.
+  await fixture.db.exams.insert(scope, input.id, selection, [item]);
+  expect(await (await call("/exams")).json()).toEqual([]);
+  expect((await call("/exams", { ...input, id: crypto.randomUUID() })).status).toBe(201);
+});

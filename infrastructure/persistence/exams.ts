@@ -1,7 +1,7 @@
 import type { ExamRepository } from "@attainment/core/exams";
 import type { DocumentScope } from "@attainment/core/documents";
 import { and, eq, exists, desc, sql } from "drizzle-orm";
-import { attempts, categories, documents, exams, units } from "./schema/index.ts";
+import { attempts, categories, documents, examCreations, exams, units } from "./schema/index.ts";
 import { parent, ready, type StudyDb } from "./study.ts";
 
 export function examRepository(db: StudyDb): ExamRepository {
@@ -37,11 +37,18 @@ export function examRepository(db: StudyDb): ExamRepository {
     async find(scope, id) {
       return await db.select().from(exams).where(access(scope, id)).get() ?? null;
     },
+    async creation(scope, id) {
+      const row = await db.select({ exam: exams }).from(examCreations)
+        .leftJoin(exams, and(eq(examCreations.id, exams.id), eq(examCreations.unitId, exams.unitId)))
+        .where(and(eq(examCreations.id, id), eq(examCreations.unitId, scope.unitId), exists(parent(db, scope)))).get();
+      return row ? row.exam ?? "examDeleted" : null;
+    },
     async insert(scope, id, selection, items) {
+      const consumed = db.select({ id: examCreations.id }).from(examCreations).where(eq(examCreations.id, id));
       await db.run(sql`
         INSERT INTO exams (id, unit_id, document, created, items, selection)
         SELECT ${id}, unit_id, name, ${Date.now()}, ${JSON.stringify(items)}, ${JSON.stringify(selection)}
-        FROM ${documents} WHERE ${ready(db, scope, selection.documentId)}
+        FROM ${documents} WHERE ${ready(db, scope, selection.documentId)} AND NOT ${exists(consumed)}
         ON CONFLICT(id) DO NOTHING
       `);
     },

@@ -1,7 +1,7 @@
 import { present } from "@attainment/core/cards";
 import type { cardActions } from "@attainment/core/cards";
 import { selection } from "@attainment/contracts/ai";
-import { cardDto, manual, changeCard, preview, saveCards } from "@attainment/contracts/cards";
+import { cardDto, manual, changeCard, preview, reviewEstimate, saveCards } from "@attainment/contracts/cards";
 import { validateJson } from "./validateJson.ts";
 import { studyRouter } from "./study.ts";
 
@@ -25,6 +25,10 @@ export function cardRoutes(actions: ReturnType<typeof cardActions>) {
   app.post("/manual", validateJson(manual), async c => {
     const row = await actions.manual(c.get("scope"), c.req.valid("json"));
     return row ? c.json([cardDto.parse(present(row))], 201) : c.notFound();
+  });
+  app.get("/:id/estimate", async c => {
+    const estimate = await actions.estimate(c.get("scope"), c.req.param("id"));
+    return estimate ? c.json(reviewEstimate.parse(estimate)) : c.notFound();
   });
   app.post("/:id", validateJson(changeCard), async c => {
     const row = await actions.change(c.get("scope"), c.req.param("id"), c.req.valid("json"));

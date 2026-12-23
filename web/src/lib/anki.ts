@@ -8,10 +8,13 @@ function field(value: string) {
   return '"' + plain(value).replaceAll('"', '""') + '"';
 }
 
-export function ankiText(cards: Pick<StudyCard, "front" | "back" | "page" | "document" | "id" | "quote">[], title: string) {
+export function ankiText(cards: Pick<StudyCard, "front" | "back" | "page" | "document" | "id">[], title: string) {
   return [
     "#separator:tab", "#html:false", "#notetype:Basic", "#deck:Attainment::" + plain(title),
-    ...cards.map(c => field(c.front) + "\t" + field(c.page ? c.back + " (" + c.document + ", pág. " + c.page + ")" : c.back)),
+    "#guid column:1", "#columns:GUID\tFront\tBack",
+    ...cards.map(card => [
+      field(card.id), field(card.front), field(card.page ? card.back + " (" + card.document + ", pág. " + card.page + ")" : card.back),
+    ].join("\t")),
   ].join("\n");
 }
 
