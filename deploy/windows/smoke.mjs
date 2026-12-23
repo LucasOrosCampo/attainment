@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 
 const packageDir = resolve(process.argv[2]);
 const runtime = process.platform === "win32" ? join(packageDir, "node.exe") : process.execPath;
@@ -16,7 +17,8 @@ let stopped;
 let logs = "";
 async function boot() {
   const env = { ...process.env, PORT: "9317", DATA_DIR: data, OLLAMA_MODELS: "", OPENAI_API_KEY: "", OPENAI_MODELS: "" };
-  server = spawn(runtime, ["--import", join(import.meta.dirname, "openai-fixture.mjs"), join(packageDir, "hosts/local/index.js")], {
+  const fixture = pathToFileURL(join(import.meta.dirname, "openai-fixture.mjs")).href;
+  server = spawn(runtime, ["--import", fixture, join(packageDir, "hosts/local/index.js")], {
     cwd: packageDir, env, stdio: ["ignore", "pipe", "pipe"],
   });
   stopped = once(server, "close");
