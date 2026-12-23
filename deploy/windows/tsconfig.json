@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "../..",
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["../../api", "../../contracts", "../../core", "../../infrastructure", "../../hosts"]
+}

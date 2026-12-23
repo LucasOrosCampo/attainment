@@ -4,10 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./exams": "./exams/index.ts",
+    "./cards": "./cards/index.ts",
     "./ai": "./ai/index.ts",
     "./documents": "./documents/application/index.ts",
     "./units": "./units/application/index.ts",
     "./categories": "./categories/application/index.ts",
     "./identity": "./identity/application/index.ts"
+  },
+  "dependencies": {
+    "ts-fsrs": "6.0.1"
   }
 }

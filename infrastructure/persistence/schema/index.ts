@@ -40,3 +40,48 @@ export const documents = sqliteTable("documents", {
   index("documents_unit").on(table.unitId),
   unique().on(table.unitId, table.importKey),
 ]);
+
+// A citation is a snapshot. Removing the PDF does not erase study material.
+export const cards = sqliteTable("cards", {
+  id: text().primaryKey(),
+  unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "restrict" }),
+  document: text().notNull(),
+  // Keep the original ID after deletion. Earlier rows have unknown provenance.
+  documentId: text("document_id"),
+  front: text().notNull(),
+  back: text().notNull(),
+  page: integer().notNull(),
+  quote: text().notNull(),
+  version: integer().notNull().default(0),
+  suspended: integer({ mode: "boolean" }).notNull().default(false),
+  progress: text({ mode: "json" }).$type<import("@attainment/core/cards").Progress>(),
+}, table => [index("cards_unit").on(table.unitId)]);
+
+// Keep only consumed IDs after deletion. Removing the unit also removes these records.
+export const deletedCardIds = sqliteTable("deleted_card_ids", {
+  id: text().primaryKey(),
+  unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "cascade" }),
+}, table => [index("deleted_card_ids_unit").on(table.unitId)]);
+
+export const exams = sqliteTable("exams", {
+  id: text().primaryKey(),
+  unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "restrict" }),
+  document: text().notNull(),
+  created: integer().notNull(),
+  items: text({ mode: "json" }).$type<import("@attainment/core/exams").Question[]>().notNull(),
+  selection: text({ mode: "json" }).$type<import("@attainment/core/ai").Selection>().notNull(),
+}, table => [index("exams_unit").on(table.unitId)]);
+
+export const attempts = sqliteTable("exam_attempts", {
+  id: text().primaryKey(),
+  examId: text("exam_id").notNull().references(() => exams.id, { onDelete: "cascade" }),
+  submitted: integer().notNull(),
+  score: integer().notNull(),
+  answers: text({ mode: "json" }).$type<number[]>().notNull(),
+}, table => [index("attempts_exam").on(table.examId)]);
+
+// Keep consumed creation IDs after deleting an exam or its PDF.
+export const examCreations = sqliteTable("exam_creations", {
+  id: text().primaryKey(),
+  unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "cascade" }),
+}, table => [index("exam_creations_unit").on(table.unitId)]);

@@ -1,7 +1,7 @@
 import type { UnitRepository, UnitScope } from "@attainment/core/units";
 import { and, eq, exists, notExists, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
-import { categories, documents, units } from "./schema/index.ts";
+import { cards, exams, categories, documents, units } from "./schema/index.ts";
 
 const fields = { id: units.id, title: units.title, description: units.description };
 
@@ -41,8 +41,12 @@ export function unitRepository(db: BaseSQLiteDatabase<"async", unknown>): UnitRe
     },
     async remove(scope, id) {
       const ownedUnit = and(inCategory(scope), eq(units.id, id));
-      const children = db.select({ id: documents.id }).from(documents).where(eq(documents.unitId, id));
-      const rows = await db.delete(units).where(and(ownedUnit, notExists(children))).returning({ id: units.id });
+      const rows = await db.delete(units).where(and(
+        ownedUnit,
+        notExists(db.select({ id: cards.id }).from(cards).where(eq(cards.unitId, id))),
+        notExists(db.select({ id: exams.id }).from(exams).where(eq(exams.unitId, id))),
+        notExists(db.select({ id: documents.id }).from(documents).where(eq(documents.unitId, id))),
+      )).returning({ id: units.id });
       if (rows.length) return true;
       return await db.select({ id: units.id }).from(units).where(ownedUnit).get() ? "notEmpty" : false;
     },

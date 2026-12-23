@@ -8,7 +8,8 @@ function analyze(file: string, temp: string, force: boolean) {
   // Parsing and OCR are CPU-intensive. A separate process also lets us stop a
   // stuck decoder and its Tesseract workers without taking down the API.
   return new Promise<PageText[] | ImportError>(resolve => {
-    const child = fork(new URL("./extract.ts", import.meta.url), [file, temp, force ? "all" : "auto"], {
+    const worker = new URL(import.meta.url.endsWith(".ts") ? "./extract.ts" : "./extract.js", import.meta.url);
+    const child = fork(worker, [file, temp, force ? "all" : "auto"], {
       execArgv: ["--max-old-space-size=512"], timeout: extractionTimeout, killSignal: "SIGKILL",
     });
     let result: PageText[] | ImportError = "failed";

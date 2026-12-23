@@ -36,6 +36,48 @@
       "when": 1797942620224,
       "tag": "0004_document_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797978225100,
+      "tag": "0005_study_cards",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797984349929,
+      "tag": "0006_card_document_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797985162297,
+      "tag": "0007_deleted_card_ids",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797978477606,
+      "tag": "0008_card_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797978791766,
+      "tag": "0009_qcm_exams",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798017205807,
+      "tag": "0010_exam_creations",
+      "breakpoints": true
     }
   ]
 }

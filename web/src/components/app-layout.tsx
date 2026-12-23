@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Brand, Sidebar } from "@/components/sidebar";
 import { SearchDialog } from "@/components/search-dialog";
 import { cn } from "@/lib/utils";
-import { categoryPath, destinations, unitPath } from "@/navigation";
+import { categoryPath, destinations, sections, unitPath } from "@/navigation";
 import { usePreferences } from "@/preferences";
 
 function Greeting() {
@@ -37,7 +37,8 @@ export function AppLayout() {
   const study = path === categoryPath || path === unitPath;
   const pathname = useLocation({ select: location => location.pathname });
   const previousPath = useRef(pathname);
-  const title = destinations.find(item => item.path === path)?.label ?? "Página no encontrada";
+  const title = destinations.find(item => item.path === path)?.label ??
+    sections.find(item => item.path === path)?.label ?? "Página no encontrada";
   const themeLabel = dark ? "Activar modo claro" : "Activar modo oscuro";
 
   useEffect(() => {

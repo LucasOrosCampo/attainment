@@ -3,8 +3,8 @@ import { GenerationError, type AiProvider, type Model } from "@attainment/core/a
 const ollama = "http://127.0.0.1:11434/api/";
 const openai = "https://api.openai.com/v1/chat/completions";
 
-async function boundedJson(response: Response, maxBytes: number) {
-  if (!response.ok || !response.body) {
+async function boundedJson(response: Response, maxBytes: number, allowErrorResponse = false) {
+  if ((!response.ok && !allowErrorResponse) || !response.body) {
     await response.body?.cancel();
     throw new GenerationError(response.status === 429 ? "busy" : "provider");
   }
@@ -24,6 +24,16 @@ async function boundedJson(response: Response, maxBytes: number) {
   }
 }
 
+async function openAiError(response: Response) {
+  if (response.status === 429) {
+    const body = await boundedJson(response, 16 * 1024, true).catch(() => null);
+    throw new GenerationError(body?.error?.code === "insufficient_quota" ? "providerQuota" : "busy");
+  }
+  await response.body?.cancel();
+  if (response.status === 401) throw new GenerationError("providerKey");
+  if (response.status === 403 || response.status === 404) throw new GenerationError("providerAccess");
+  throw new GenerationError("provider");
+}
 function configuredModels(env: Record<string, string | undefined>) {
   const models: Model[] = [];
   function add(provider: Model["provider"], csv: string) {
@@ -75,6 +85,7 @@ export function configuredAi(env: Record<string, string | undefined>, send = fet
         const response = await send(local ? ollama + "chat" : openai, {
           method: "POST", headers, body, signal, redirect: "error",
         });
+        if (!local && !response.ok) await openAiError(response);
         const data = await boundedJson(response, 128 * 1024);
         signal.throwIfAborted();
         const choice = data?.choices?.[0];

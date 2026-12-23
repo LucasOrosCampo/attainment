@@ -8,7 +8,7 @@ import { maxPages, type PageText, type ImportError } from "@attainment/core/docu
 
 const [, , file, temp, mode] = process.argv;
 // PDF.js requires a final forward slash on every platform, including Windows.
-const pdfRoot = fileURLToPath(new URL("../", import.meta.resolve("pdfjs-dist")));
+const pdfRoot = fileURLToPath(new URL("../", import.meta.resolve("pdfjs-dist"))).replaceAll("\\", "/");
 
 async function recognizer() {
   const languages = ["spa", "eng"];

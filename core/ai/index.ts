@@ -11,7 +11,8 @@ export interface AiProvider {
 }
 
 export class GenerationError extends Error {
-  constructor(code: "missing" | "selection" | "consent" | "model" | "busy" | "cancelled" | "timeout" | "provider" | "output") {
+  constructor(code: "missing" | "selection" | "consent" | "model" | "busy" | "cancelled" | "timeout" | "provider" | "output"
+    | "providerKey" | "providerQuota" | "providerAccess") {
     super(code);
   }
 }

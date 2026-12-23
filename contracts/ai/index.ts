@@ -10,3 +10,9 @@ export const selection = z.strictObject({
 export const citation = { page: z.int().positive(), quote: z.string().trim().min(8).max(300) };
 export type Selection = z.infer<typeof selection>;
 export type Model = z.infer<typeof modelDto>;
+
+export const openAiKeyRequest = z.strictObject({ key: z.string().trim().regex(/^sk-[\w-]{8,500}$/) });
+export const localAiStatus = z.object({
+  configured: z.boolean(), persistent: z.boolean(), managed: z.boolean(), storageError: z.boolean(),
+});
+export type LocalAiStatus = z.infer<typeof localAiStatus>;

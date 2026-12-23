@@ -1,3 +1,4 @@
+import { OpenAiSettings } from "@/components/openai-settings";
 import { ModelSelect, useModels } from "@/components/ai-model";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -33,6 +34,7 @@ export function Settings() {
         <input type="checkbox" className="size-5 shrink-0 accent-primary"
           checked={collapsed} onChange={event => setCollapsed(event.target.checked)} />
       </label>
+      <OpenAiSettings />
       <section className="space-y-3 border-t pt-6">
         <h2 className="text-lg font-semibold">Inteligencia artificial</h2>
         <ModelSelect state={models} />

@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./exams": "./exams/index.ts",
+    "./cards": "./cards/index.ts",
     "./ai": "./ai/index.ts",
     "./documents": "./documents/index.ts",
     "./units": "./units/index.ts",

@@ -40,6 +40,8 @@ export const practice = [
   },
 ] as const;
 
+export const availablePractice = practice.filter(section => section.path !== "/progreso");
+
 export const settings = { path: "/ajustes", label: "Ajustes", icon: Settings2 } as const;
 export const design = { path: "/design-system", label: "Sistema de diseño", icon: Palette } as const;
 
@@ -48,8 +50,8 @@ export const sections = [library, ...upcoming] as const;
 export type Section = typeof sections[number];
 
 export const navigation = [
-  { title: "Espacio", items: [home, library, planner] },
-  { title: "Aprendizaje", showTitle: true, items: practice },
+  { title: "Espacio", items: [home, library] },
+  { title: "Aprendizaje", showTitle: true, items: availablePractice },
   { title: "Preferencias", footer: true, items: [...(import.meta.env.DEV ? [design] : []), settings] },
 ];
 

@@ -9,10 +9,12 @@ import { openDatabase } from "@attainment/infrastructure/sqlite";
 
 export const portSchema = z.coerce.number().int().min(1).max(65535).default(3000);
 
-export async function start(hostname: string, port: number, directory: string, identify: Identify, webRoot?: string) {
-  const ai = configuredAi(process.env);
+export async function start(hostname: string, port: number, directory: string, identify: Identify, webRoot?: string,
+  localAi?: NonNullable<Parameters<typeof composeApi>[3]> & { ai: NonNullable<Parameters<typeof composeApi>[2]> },
+) {
+  const ai = localAi?.ai ?? configuredAi(process.env);
   const db = await openDatabase(directory);
-  const api = composeApi(db, identify, ai);
+  const api = composeApi(db, identify, ai, localAi);
   const serveWeb = webRoot && existsSync(join(webRoot, "index.html"));
   if (serveWeb) {
     const assets = serveStatic({ root: webRoot });
@@ -22,6 +24,9 @@ export async function start(hostname: string, port: number, directory: string, i
       if (path === "/api" || path.startsWith("/api/")) return c.notFound();
       if (!await identify(c.req.raw)) return c.body(null, 401);
       c.header("X-Frame-Options", "DENY");
+      c.header("X-Content-Type-Options", "nosniff");
+      c.header("Referrer-Policy", "no-referrer");
+      c.header("Cache-Control", path.startsWith("/assets/") ? "public, max-age=3600" : "no-store");
       return path.startsWith("/assets/") ? assets(c, next) : index(c, next);
     });
   }
@@ -29,4 +34,5 @@ export async function start(hostname: string, port: number, directory: string, i
     console.log(`Attainment ${serveWeb ? "Web" : "API"} listening on http://${hostname}:${port}`);
   });
   server.once("close", db.close);
+  return server;
 }
