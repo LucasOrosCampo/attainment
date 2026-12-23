@@ -88,7 +88,7 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
           </fieldset>
         )}
         {error && <p role="alert" className="text-sm text-destructive">
-          {error instanceof NonEmptyUnit ? "Esta unidad contiene documentos. Elimínalos antes de borrar la unidad."
+          {error instanceof NonEmptyUnit ? "Esta unidad contiene documentos o tarjetas. Elimínalos antes de borrar la unidad."
             : error instanceof MissingUnit ? "La categoría o la unidad ya no existe." : "No se pudo guardar el cambio. Vuelve a intentarlo."}
         </p>}
         <div className="flex flex-wrap justify-end gap-2 border-t pt-5">

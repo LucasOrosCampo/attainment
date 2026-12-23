@@ -86,3 +86,9 @@ En Ajustes puedes elegir y guardar un modelo para este navegador. Si el modelo g
 * Reinicia el host tras cambiar variables. Sites no configura IA por defecto. En cloud las credenciales se comparten entre los usuarios autorizados del servidor. Configura límites de gasto y de peticiones antes de abrir el acceso.
 
 El servidor valida modelo y permisos y envía solo las páginas elegidas como texto, con su numeración, junto a instrucciones fijas. Confía únicamente en un servicio Ollama administrado por ti. La comprobación de modelos instalados no puede garantizar la conducta del servicio. No hay redirecciones ni cambio automático de proveedor. Se admiten dos llamadas simultáneas por proceso, hasta 120 s, 12 000 caracteres de entrada serializada y 128 KiB de respuesta. Divide documentos grandes por páginas. Los reintentos son manuales para evitar repetir cargos. Una cita comprobada no garantiza que la interpretación sea correcta.
+
+### Del PDF a Anki
+
+En la unidad, abre **Crear con IA**, elige documento, modelo, páginas y cantidad. Comprueba el anverso, el reverso y la cita de cada propuesta. Puedes editarla o descartarla antes de guardar. La unidad conserva las tarjetas con una copia del nombre y la cita aunque elimines el PDF.
+
+**Exportar a Anki** descarga texto UTF-8 tabulado. En Anki de escritorio, abre Archivo → Importar y conserva la columna GUID como identificador de nota. Asigna las otras dos columnas al anverso y al reverso, con HTML desactivado. Elige el tipo Básico si tu instalación traduce el tipo Basic. Al importar de nuevo con la opción de actualizar notas existentes, Anki reconoce cada nota por su identificador, incluso si comparte pregunta con otra. El archivo incluye el contenido de las tarjetas. El historial de repasos y los PDF se quedan en Attainment.

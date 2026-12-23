@@ -149,6 +149,37 @@ test("Sites requires the platform identity and isolates D1 rows", async () => {
       async (target, init) => worker.dispatchFetch(target, init),
       { "oai-authenticated-user-id": "a" }, { "oai-authenticated-user-id": "b" },
     );
+
+    const category = categoryDto.parse(await responses.find(r => r.status === 201)!.json());
+    const unitsUrl = url + "/" + category.id + "/units";
+    const unit = unitDto.parse(await (await worker.dispatchFetch(unitsUrl, {
+      ...options(identity, ""), body: JSON.stringify({ title: "Anatomía" }),
+    })).json());
+    const documentId = crypto.randomUUID();
+    const quote = "El corazón bombea sangre.";
+    await db.prepare(`
+      INSERT INTO documents (id, unit_id, name, bytes, page_count, ocr_pages, last_page, pages)
+      VALUES (?, ?, 'Apuntes', 42, 1, 0, 1, ?)
+    `).bind(documentId, unit.id, JSON.stringify([{ text: quote, source: "pdf" }])).run();
+    const card = { id: crypto.randomUUID(), front: "¿Qué bombea el corazón?", back: "Sangre", page: 1, quote };
+    const cardsUrl = unitsUrl + "/" + unit.id + "/cards";
+    const batch = JSON.stringify({ documentId, cards: [card] });
+    const save = () => worker.dispatchFetch(cardsUrl, { ...options(identity, ""), body: batch });
+    const created = await save();
+    expect(created.status).toBe(201);
+    const other = { ...card, id: crypto.randomUUID() };
+    const otherBatch = JSON.stringify({ documentId, cards: [other] });
+    const saveOther = () => worker.dispatchFetch(cardsUrl, { ...options(identity, ""), body: otherBatch });
+    expect((await saveOther()).status).toBe(201);
+    expect((await worker.dispatchFetch(cardsUrl + "/" + other.id, { method: "DELETE", headers: identity })).status).toBe(204);
+    const deleted = await saveOther();
+    expect(deleted.status).toBe(409);
+    expect(await deleted.json()).toEqual({ error: "deleted" });
+    expect(await (await worker.dispatchFetch(cardsUrl, { headers: identity })).json()).toMatchObject([{ id: card.id }]);
+    await db.prepare("DELETE FROM documents WHERE id = ?").bind(documentId).run();
+    const replay = await save();
+    expect(replay.status).toBe(201);
+    expect(await replay.json()).toEqual(await created.json());
   } finally {
     await worker.dispose();
   }

@@ -40,3 +40,22 @@ test("orphaned references roll back both the data and the migration journal", as
   expect(await db.all("SELECT hash FROM __drizzle_migrations WHERE hash = 'test'")).toEqual([]);
   await expect(db.$client.execute("DELETE FROM users")).rejects.toThrow(/FOREIGN KEY constraint failed/);
 });
+
+test("the card provenance migration preserves cards from the earlier schema", async ({ onTestFinished }) => {
+  const db = drizzle(":memory:");
+  onTestFinished(() => db.$client.close());
+  await seed(db);
+  const migrations = readMigrationFiles({ migrationsFolder: "infrastructure/persistence/migrations" });
+  await migrate(db, migrations.slice(0, 6));
+  await db.run("INSERT INTO units (id, category_id, title, position) VALUES ('unit', 'c1', 'Corazón', 0)");
+  await db.run(`
+    INSERT INTO cards (id, unit_id, document, front, back, page, quote)
+    VALUES ('card', 'unit', 'Apuntes', 'Pregunta', 'Respuesta', 1, 'Texto original')
+  `);
+
+  await migrate(db, migrations);
+  expect(await db.all("SELECT id, document, document_id, front, back FROM cards")).toEqual([
+    { id: "card", document: "Apuntes", document_id: null, front: "Pregunta", back: "Respuesta" },
+  ]);
+  expect(await db.all("PRAGMA foreign_key_check")).toEqual([]);
+});

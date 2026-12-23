@@ -40,3 +40,22 @@ export const documents = sqliteTable("documents", {
   index("documents_unit").on(table.unitId),
   unique().on(table.unitId, table.importKey),
 ]);
+
+// A citation is a snapshot. Removing the PDF does not erase study material.
+export const cards = sqliteTable("cards", {
+  id: text().primaryKey(),
+  unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "restrict" }),
+  document: text().notNull(),
+  // Keep the original ID after deletion. Earlier rows have unknown provenance.
+  documentId: text("document_id"),
+  front: text().notNull(),
+  back: text().notNull(),
+  page: integer().notNull(),
+  quote: text().notNull(),
+}, table => [index("cards_unit").on(table.unitId)]);
+
+// Keep only consumed IDs after deletion. Removing the unit also removes these records.
+export const deletedCardIds = sqliteTable("deleted_card_ids", {
+  id: text().primaryKey(),
+  unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "cascade" }),
+}, table => [index("deleted_card_ids_unit").on(table.unitId)]);
