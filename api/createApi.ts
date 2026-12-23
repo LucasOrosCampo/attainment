@@ -1,3 +1,4 @@
+import { localAiRoutes, type LocalAiSettings } from "./local-ai.ts";
 import { indexDto } from "@attainment/contracts/exams";
 import { deckDto } from "@attainment/contracts/cards";
 import { cardRoutes } from "./cards.ts";
@@ -18,6 +19,7 @@ import { modelDto } from "@attainment/contracts/ai";
 
 interface Dependencies {
   ai?: AiProvider;
+  localAi?: LocalAiSettings;
   resolveCurrentUser(request: Request): Promise<string | null>;
   cards?: ReturnType<typeof cardActions>;
   exams?: ReturnType<typeof examActions>;
@@ -45,6 +47,7 @@ export function createApi(deps: Dependencies) {
     await next();
   });
 
+  if (deps.localAi) app.route("/api/local/openai", localAiRoutes(deps.localAi));
   app.get("/api/ai", c => c.json(modelDto.array().parse(deps.ai?.models ?? [])));
 
   app.get("/api/categories", async c => {

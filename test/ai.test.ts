@@ -69,7 +69,7 @@ test("Ollama checks local installation before transmitting text, without credent
 test("bounded responses, no fallback, no leaked errors or silent truncation", async () => {
   const send = vi.fn(async () => new Response("private", { status: 401 }));
   const ai = configuredAi(env, send);
-  for (const error of ["provider", "output", "output", "busy", "provider"]) {
+  for (const error of ["providerKey", "output", "output", "busy", "provider"]) {
     if (error === "busy") send.mockResolvedValueOnce(new Response("private", { status: 429 }));
     if (error === "output") send.mockResolvedValueOnce(send.mock.calls.length === 1 ?
       Response.json({ choices: [{ finish_reason: "length", message: { content: "{}" } }] }) :
@@ -142,4 +142,18 @@ test("caller cancellation and the provider deadline report different errors", as
     { status: "rejected", reason: new Error("timeout") },
   ]);
   await expect(generate(pages, ai, scope, input, exercise, signal)).rejects.toThrow("timeout");
+});
+
+test("OpenAI distinguishes exhausted credit, invalid credentials, unavailable models and throttling", async () => {
+  const cases = [
+    [401, "invalid_api_key", "providerKey"],
+    [403, "permission_denied", "providerAccess"],
+    [404, "model_not_found", "providerAccess"],
+    [429, "insufficient_quota", "providerQuota"],
+    [429, "rate_limit_exceeded", "busy"],
+  ] as const;
+  for (const [status, code, error] of cases) {
+    const ai = configuredAi(env, async () => Response.json({ error: { code, message: "private details" } }, { status }));
+    await expect(ai.complete(external, prompt, signal)).rejects.toEqual(new Error(error));
+  }
 });

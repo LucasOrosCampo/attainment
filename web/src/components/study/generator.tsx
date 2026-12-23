@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 import type { Selection } from "@attainment/contracts/ai";
@@ -34,6 +34,7 @@ export function Generator({ location, label, generate }: Props) {
 
   return <Card className="space-y-4">
     <fieldset disabled={pending} className="min-w-0"><ModelSelect state={models} onChange={() => authorize("")} /></fieldset>
+    {models.query.isSuccess && !models.models.length && <Link className="text-sm text-primary underline" to="/ajustes" hash="openai">Configurar OpenAI en Ajustes</Link>}
     <form className="space-y-4" onSubmit={async event => {
       event.preventDefault();
       if (controller.current || !models.selected) return;

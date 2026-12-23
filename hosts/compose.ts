@@ -18,10 +18,11 @@ export function composeApi(
   },
   identify: Identify,
   ai?: AiProvider,
+  localAi?: Parameters<typeof createApi>[0]["localAi"],
 ) {
   const resolveIdentity = resolveUser(repositories.users);
   return createApi({
-    ai,
+    ai, localAi,
     async resolveCurrentUser(request) {
       const identity = await identify(request);
       return identity ? resolveIdentity(identity) : null;

@@ -16,7 +16,8 @@
     "check": "tsc --noEmit && npm run check -w @attainment/web",
     "test": "vitest run",
     "pretest": "npm run build:sites",
-    "db:generate": "drizzle-kit generate --config infrastructure/persistence/drizzle.config.ts"
+    "db:generate": "drizzle-kit generate --config infrastructure/persistence/drizzle.config.ts",
+    "package:windows": "node deploy/windows/package.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",

@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     "./ai": "./ai/index.ts",
+    "./local-ai": "./ai/local/index.ts",
+    "./windows-key": "./ai/local/windows.ts",
     "./sqlite": "./persistence/sqlite/index.ts",
     "./d1": "./persistence/d1/index.ts",
     "./local": "./authentication/local/index.ts",

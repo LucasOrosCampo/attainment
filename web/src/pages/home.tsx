@@ -1,13 +1,15 @@
+import { OpenAiSetupPrompt } from "@/components/openai-settings";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SectionIcon } from "@/components/section-icon";
-import { library, planner, practice } from "@/navigation";
+import { availablePractice, library } from "@/navigation";
 
 export function Home() {
   return (
     <div className="@container">
+      <OpenAiSetupPrompt />
       <section className="library-banner flex flex-col items-start rounded-xl px-6 pt-6 pb-48 text-white @[650px]:min-h-72 @[650px]:py-6 @[650px]:justify-center @[650px]:px-10">
         <h2 className="font-serif text-[2.4rem] font-medium leading-tight tracking-tight @[650px]:text-5xl">
           Tu biblioteca
@@ -22,7 +24,7 @@ export function Home() {
       <section className="mt-8 @[650px]:mt-10">
         <h2 className="mb-4 text-xl font-semibold tracking-tight">Accesos rápidos</h2>
         <div className="grid gap-3 @[540px]:grid-cols-2 @[850px]:grid-cols-4 @[850px]:gap-4">
-          {[planner, ...practice].map(section => (
+          {availablePractice.map(section => (
             <Link key={section.path} to={section.path} className="group rounded-lg">
               <Card className="flex h-full items-center gap-4 p-4 transition-colors group-hover:border-primary @[540px]:grid @[540px]:grid-cols-[1fr_auto] @[540px]:p-5">
                 <SectionIcon section={section} />

@@ -1,0 +1,53 @@
+name: Attainment for Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/windows-local]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build:web
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $nodePath = (Get-Command node.exe).Source
+          $license = Join-Path (Split-Path $nodePath) 'LICENSE'
+          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+          if (!(Test-Path $nsis)) {
+            choco install nsis --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          npm run package:windows -- --node $nodePath --license $license --nsis $nsis
+      - name: Install and verify the installed application
+        shell: pwsh
+        run: |
+          $installer = Resolve-Path 'dist/windows/Attainment-0.1.0-windows-x64.exe'
+          $setup = Start-Process $installer -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { exit $setup.ExitCode }
+          $installed = Join-Path $env:LOCALAPPDATA 'Programs\Attainment'
+          if (!(Test-Path (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Attainment.lnk'))) {
+            throw 'The Start menu shortcut was not installed.'
+          }
+          node deploy/windows/smoke.mjs $installed
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $uninstaller = Start-Process (Join-Path $installed 'Desinstalar.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($uninstaller.ExitCode -ne 0) { exit $uninstaller.ExitCode }
+          if (Test-Path (Join-Path $installed 'node.exe')) { throw 'Uninstall left the runtime behind.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Attainment-Windows-x64
+          path: dist/windows/Attainment-0.1.0-windows-x64.exe
+          if-no-files-found: error
