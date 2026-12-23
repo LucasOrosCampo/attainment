@@ -8,7 +8,7 @@ import type { DocumentDto } from "@attainment/contracts/documents";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { documentKey, type DocumentLocation } from "@/lib/document-cache";
-import { pendingReadingPage, readingKey, saveReadingPosition, type Position } from "@/lib/reading-position";
+import { pendingReadingPage, readingKey, resumeReadingPosition, saveReadingPosition, type Position } from "@/lib/reading-position";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 const assets = new URL("/assets/pdfjs/", window.location.origin).href;
@@ -91,10 +91,15 @@ export default function Reader({ location, doc, onClose }: {
   });
   const cache = useQueryClient();
   const position = useQuery<Position | null>({ queryKey: readingKey(doc.id), queryFn: skipToken });
-  const [number, setNumber] = useState(() => pendingReadingPage(cache, doc.id) ?? doc.lastPage);
+  const [number, setNumber] = useState(() => {
+    const pending = pendingReadingPage(cache, doc.id);
+    return pending && pending <= doc.pageCount ? pending : doc.lastPage;
+  });
+  useEffect(() => {
+    resumeReadingPosition(cache, location, doc, position => client.writeReadingPosition(location, doc.id, position));
+  }, [cache, client, location.categoryId, location.unitId, doc]);
   function save(page: number) {
-    saveReadingPosition(cache, location, doc.id, page, lastPage =>
-      client.update(location, doc.id, { lastPage }));
+    saveReadingPosition(cache, location, doc, page, position => client.writeReadingPosition(location, doc.id, position));
   }
   const [zoom, setZoom] = useState(100);
   const extraction = useRef<HTMLParagraphElement>(null);

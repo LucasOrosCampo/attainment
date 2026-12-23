@@ -1,6 +1,8 @@
 name: Attainment for Windows
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [release/windows-local]
   push:
     branches: [release/windows-local]
     tags:
@@ -11,6 +13,18 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
   package:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -83,8 +97,10 @@ jobs:
 
   publish:
     if: github.ref_type == 'tag'
-    needs: package
+    needs: [test, package]
     runs-on: ubuntu-latest
+    concurrency:
+      group: attainment-windows-publish-${{ github.ref }}
     permissions:
       contents: write
     steps:
@@ -104,20 +120,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ATTAINMENT_INSTALLER: ${{ needs.package.outputs.installer }}
-        run: |
-          set -euo pipefail
-          tag="$GITHUB_REF_NAME"
-          checksum="${ATTAINMENT_INSTALLER%.exe}.sha256"
-          sha256sum "$ATTAINMENT_INSTALLER" > "$checksum"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" "$ATTAINMENT_INSTALLER" "$checksum" --repo "$GITHUB_REPOSITORY"
-            gh release edit "$tag" --draft=false --repo "$GITHUB_REPOSITORY"
-          else
-            options=()
-            if [[ "$tag" == *-preview.* ]]; then
-              options+=(--prerelease --latest=false)
-            fi
-            gh release create "$tag" "$ATTAINMENT_INSTALLER" "$checksum" --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --title "Attainment $tag para Windows" --generate-notes "${options[@]}" \
-              --notes "Instalador para Windows 11 x64 verificado en GitHub Actions. Incluye Node, PDF y OCR. [Guía de instalación y prueba](https://github.com/$GITHUB_REPOSITORY/blob/$tag/deploy/windows/PRUEBA.md). Compilación sin firma Authenticode."
-          fi
+        run: bash ../deploy/windows/publish.sh

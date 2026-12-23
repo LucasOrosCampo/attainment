@@ -4,13 +4,14 @@ import { createApi } from "@attainment/api";
 function fixture() {
   const category = { id: crypto.randomUUID(), name: "Medicina", icon: "book", color: "teal" } as const;
   const internal = { ...category, ownerId: "private" };
-  const unit = { id: crypto.randomUUID(), title: "Anatomía", description: "Corazón" };
+  const unit = { id: crypto.randomUUID(), title: "Anatomía", description: "Corazón", revision: 0 };
   const privateUnit = { ...unit, categoryId: category.id, position: 0, ownerId: "private" };
   const api = createApi({
     resolveCurrentUser: async () => internal.ownerId,
     units: {
       list: async () => ({ category: internal, units: [privateUnit], ownerId: "private" }),
-      create: async () => privateUnit, update: async () => privateUnit,
+      create: async () => ({ unit: privateUnit, replayed: false }),
+      update: async () => ({ unit: privateUnit, conflict: false }),
       remove: async () => false, reorder: async () => [privateUnit],
     },
     createCategory: async () => ({ category: internal }),
@@ -42,7 +43,7 @@ test("unit responses strip private fields from the collection, category and indi
   for (const [method, suffix, body, status, expected] of [
     ["GET", "", undefined, 200, { category, units: [unit] }],
     ["POST", "", details, 201, unit],
-    ["PUT", "/" + unit.id, details, 200, unit],
+    ["PUT", "/" + unit.id, { ...details, revision: 0 }, 200, unit],
     ["PUT", "/order", { expectedIds: [unit.id], ids: [unit.id] }, 200, [unit]],
     ["POST", "", { ...details, ownerId: "private" }, 400, { error: "Invalid unit" }],
   ] as const) {

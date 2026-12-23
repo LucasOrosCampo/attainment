@@ -7,11 +7,15 @@ import { Card } from "@/components/ui/card";
 import type { DocumentLocation } from "@/lib/document-cache";
 import { useStudyWrite } from "@/lib/study";
 import { request, unitUrl } from "@/lib/study-http";
-import { finishExamSubmission, type ExamSubmission } from "@/lib/exam-submission";
+import {
+  finishExamSubmission, forgetExamSubmission, pendingExamSubmissions, rememberExamSubmission, type ExamSubmission,
+} from "@/lib/exam-submission";
 import { Generator } from "./generator";
 
 const time = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
 const list = examDto.array();
+const attemptPath = (url: string, examId: string) => url + "/" + examId + "/attempts";
+type ActiveExam = { exam: Exam; attempt?: string; pending?: ExamSubmission };
 
 async function update(cache: QueryClient, url: string, change: (previous: Exam[]) => Exam[]) {
   await cache.cancelQueries({ queryKey: [url] });
@@ -25,13 +29,15 @@ export function Exams({ location }: { location: DocumentLocation }) {
   const cache = useQueryClient();
   const query = useQuery({ queryKey: [url], queryFn: async ({ signal }) =>
     list.parse(await request(url, "GET", undefined, signal)) });
-  const write = useStudyWrite<Exam, string>([url], async id => {
-    await request(url + "/" + encodeURIComponent(id), "DELETE");
-    return id;
+  const write = useStudyWrite<Exam, Exam>([url], async exam => {
+    await request(url + "/" + encodeURIComponent(exam.id), "DELETE");
+    const path = attemptPath(url, exam.id);
+    for (const draft of pendingExamSubmissions(path, exam.items.length)) forgetExamSubmission(path, draft.id);
+    return exam.id;
   });
   const [creating, create] = useState(false);
   const retry = useRef<{ id: string; input: string } | null>(null);
-  const [active, open] = useState<{ exam: Exam; attempt?: string }>();
+  const [active, open] = useState<ActiveExam>();
 
   return <section id="examenes" className="space-y-4 [overflow-wrap:anywhere]">
     <header className="flex flex-wrap items-center justify-between gap-3">
@@ -62,36 +68,44 @@ export function Exams({ location }: { location: DocumentLocation }) {
       }
     }} />}
     {active && <Paper {...active} url={url} close={() => open(undefined)} />}
-    {!active && !creating && query.data?.map(exam => <Card key={exam.id} className="space-y-3">
-      <h3 className="font-semibold">{exam.document} · {time.format(exam.created)}</h3>
-      <p className="text-sm text-muted-foreground">{exam.items.length} {exam.items.length === 1 ? "pregunta" : "preguntas"} · {exam.attempts.length} {exam.attempts.length === 1 ? "intento" : "intentos"}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={write.isPending} onClick={() => open({ exam })}>{exam.attempts.length ? "Volver a intentar" : "Empezar examen"}</Button>
-        <Button variant="ghost" disabled={write.isPending} onClick={() => {
-          if (confirm("¿Eliminar el examen y todos sus intentos?")) write.mutate(exam.id);
-        }}>Eliminar examen</Button>
-      </div>
-      {!!exam.attempts.length && <details>
-        <summary className="cursor-pointer">Historial de intentos</summary>
-        {exam.attempts.map(a => <div key={a.id}>
-          <Button variant="ghost" onClick={() => open({ exam, attempt: a.id })}>
-            {time.format(a.submitted)} · {a.score}/{exam.items.length} · Revisar
-          </Button>
-        </div>)}
-      </details>}
-    </Card>)}
+    {!active && !creating && query.data?.map(exam => {
+      const drafts = pendingExamSubmissions(attemptPath(url, exam.id), exam.items.length);
+      return <Card key={exam.id} className="space-y-3">
+        <h3 className="font-semibold">{exam.document} · {time.format(exam.created)}</h3>
+        <p className="text-sm text-muted-foreground">{exam.items.length} {exam.items.length === 1 ? "pregunta" : "preguntas"} · {exam.attempts.length} {exam.attempts.length === 1 ? "intento" : "intentos"}</p>
+        <div className="flex flex-wrap gap-2">
+          {drafts.length ? drafts.map((pending, index) => <Button key={pending.id} disabled={write.isPending}
+            onClick={() => open({ exam, pending })}>
+            {drafts.length === 1 ? "Recuperar entrega" : `Recuperar entrega ${index + 1}`}
+          </Button>) : <Button disabled={write.isPending} onClick={() => open({ exam })}>
+            {exam.attempts.length ? "Volver a intentar" : "Empezar examen"}
+          </Button>}
+          <Button variant="ghost" disabled={write.isPending} onClick={() => {
+            if (confirm("¿Eliminar el examen y todos sus intentos?")) write.mutate(exam);
+          }}>Eliminar examen</Button>
+        </div>
+        {!!exam.attempts.length && <details>
+          <summary className="cursor-pointer">Historial de intentos</summary>
+          {exam.attempts.map(a => <div key={a.id}>
+            <Button variant="ghost" onClick={() => open({ exam, attempt: a.id })}>
+              {time.format(a.submitted)} · {a.score}/{exam.items.length} · Revisar
+            </Button>
+          </div>)}
+        </details>}
+      </Card>;
+    })}
     {!creating && !active && query.data?.length === 0 &&
       <p className="text-sm text-muted-foreground">Crea un cuestionario a partir de las páginas de un PDF de esta unidad.</p>}
   </section>;
 }
 
-function Paper({ exam, attempt, url, close }: { exam: Exam; attempt?: string; url: string; close: () => void }) {
-  const path = url + "/" + exam.id + "/attempts";
+function Paper({ exam, attempt, pending, url, close }: ActiveExam & { url: string; close: () => void }) {
+  const path = attemptPath(url, exam.id);
   const cache = useQueryClient();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [id] = useState(() => crypto.randomUUID());
-  const [answers, answer] = useState<number[]>(() => exam.items.map(() => -1));
-  const [submission, setSubmission] = useState<ExamSubmission>();
+  const [answers, answer] = useState<number[]>(() => pending ? [...pending.answers] : exam.items.map(() => -1));
+  const [submission, setSubmission] = useState(pending);
+  const [stored, setStored] = useState(true);
   const [marked, mark] = useState<Result>();
   const history = useQuery({
     enabled: !!attempt, queryKey: [url, exam.id, attempt],
@@ -103,6 +117,7 @@ function Paper({ exam, attempt, url, close }: { exam: Exam; attempt?: string; ur
       finishExamSubmission(path, snapshot, recover),
     async onSuccess(result) {
       const { id, score, submitted } = result;
+      forgetExamSubmission(path, id);
       await update(cache, url, rows => rows.map(row => row.id !== exam.id || row.attempts.some(a => a.id === id)
         ? row : { ...row, attempts: [{ id, score, submitted }, ...row.attempts] }));
       mark(result);
@@ -119,10 +134,8 @@ function Paper({ exam, attempt, url, close }: { exam: Exam; attempt?: string; ur
       <h3 tabIndex={-1} ref={heading} className="scroll-mt-8 text-xl font-semibold">
         {result ? "Resultado · " + result.score + "/" + exam.items.length : exam.document}
       </h3>
-      <Button variant="outline" disabled={submit.isPending} onClick={() => {
-        if (result || !count || confirm(submission
-          ? "El intento puede haberse guardado. ¿Salir y comprobar el historial?"
-          : "¿Salir sin guardar las respuestas?")) close();
+      <Button variant="outline" onClick={() => {
+        if (result || submission || !count || confirm("¿Salir sin guardar las respuestas?")) close();
       }}>Volver a exámenes</Button>
     </div>
     {attempt && !result ? history.isError ?
@@ -133,7 +146,8 @@ function Paper({ exam, attempt, url, close }: { exam: Exam; attempt?: string; ur
         if (submission) {
           submit.mutate({ snapshot: submission, recover: true });
         } else if (count === exam.items.length) {
-          const snapshot = { id, answers: [...answers] };
+          const snapshot = { id: crypto.randomUUID(), answers: [...answers] };
+          setStored(rememberExamSubmission(path, snapshot));
           setSubmission(snapshot);
           submit.mutate({ snapshot, recover: false });
         }
@@ -161,6 +175,7 @@ function Paper({ exam, attempt, url, close }: { exam: Exam; attempt?: string; ur
           </fieldset>;
         })}
         {submit.error && <p role="alert">No se pudo confirmar la entrega. Puedes recuperarla con las mismas respuestas.</p>}
+        {!result && !stored && <p role="alert">El navegador no pudo guardar esta entrega. Mantenlo abierto para poder recuperarla.</p>}
         {!result && <Button type="submit" disabled={count !== exam.items.length || submit.isPending}>
           {submit.isPending ? "Comprobando entrega…" : submission ? "Recuperar entrega" : "Corregir examen"}
         </Button>}

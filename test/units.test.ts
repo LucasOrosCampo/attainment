@@ -39,7 +39,7 @@ test("local units stay ordered across restarts and cannot move between categorie
   const b = unitDto.parse(await send(201, "POST", path, { title: "B" }));
   expect(a).toMatchObject({ title: "A", description: "" });
   await send(409, "DELETE", "/" + parent.id);
-  await send(404, "PUT", "/" + other.id + "/units/" + a.id, { title: "C" });
+  await send(404, "PUT", "/" + other.id + "/units/" + a.id, { title: "C", revision: 0 });
   await send(404, "DELETE", "/" + other.id + "/units/" + a.id);
   const order = path + "/order";
   const expectedIds = [a.id, b.id];
@@ -55,8 +55,8 @@ test("local units stay ordered across restarts and cannot move between categorie
   expect((await read()).units).toEqual([a, b]);
   expect(await send(200, "PUT", order, reverse)).toEqual([b, a]);
   await send(409, "PUT", order, { expectedIds, ids: expectedIds });
-  const edited = { id: b.id, title: "Anatomía", description: "Corazón" };
-  expect(await send(200, "PUT", path + "/" + b.id, { title: " Anatomía ", description: " Corazón " })).toEqual(edited);
+  const edited = { id: b.id, title: "Anatomía", description: "Corazón", revision: 1 };
+  expect(await send(200, "PUT", path + "/" + b.id, { title: " Anatomía ", description: " Corazón ", revision: 0 })).toEqual(edited);
   db.close();
   db = await openDatabase(directory);
   api = composeApi(db, localConfig({}).identify);
@@ -66,10 +66,10 @@ test("local units stay ordered across restarts and cannot move between categorie
   const c = unitDto.parse(await send(201, "POST", path, { title: "C" }));
   expect((await read()).units).toEqual([a, c]);
   await send(409, "PUT", order, reverse);
-  const rename = { title: "Renamed", description: "New" };
-  await send(200, "PUT", path + "/" + a.id, rename);
+  const rename = { title: "Renamed", description: "New", revision: 0 };
+  const renamed = await send(200, "PUT", path + "/" + a.id, rename);
   const afterGap = { expectedIds: [a.id, c.id], ids: [c.id, a.id] };
-  expect(await send(200, "PUT", order, afterGap)).toEqual([c, { ...a, ...rename }]);
+  expect(await send(200, "PUT", order, afterGap)).toEqual([c, renamed]);
   await send(204, "DELETE", path + "/" + a.id);
   await send(204, "DELETE", path + "/" + c.id);
   await send(204, "DELETE", "/" + parent.id);

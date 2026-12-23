@@ -45,11 +45,29 @@ async function checkMutations(
       method, headers: { ...caller, "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
   }
-  const a = unitDto.parse(await (await units("POST", first, "", { title: "A" })).json());
+  const key = crypto.randomUUID();
+  const keyed = { ...first, "Idempotency-Key": key };
+  const creation = await Promise.all([units("POST", keyed, "", { title: "A" }), units("POST", keyed, "", { title: "A" })]);
+  expect(creation.map(result => result.status).sort()).toEqual([200, 201]);
+  const original = unitDto.parse(await creation[0].json());
+  expect(await creation[1].json()).toEqual(original);
+  expect((await units("POST", keyed, "", { title: "Other" })).status).toBe(409);
   const b = unitDto.parse(await (await units("POST", first, "", { title: "B" })).json());
   expect((await units("GET", second)).status).toBe(404);
   expect((await units("POST", second, "", { title: "X" })).status).toBe(404);
-  expect((await units("PUT", second, "/" + a.id, { title: "X" })).status).toBe(404);
+  expect((await units("PUT", second, "/" + original.id, { title: "X", revision: 0 })).status).toBe(404);
+  expect((await units("PUT", first, "/" + original.id, { title: "X" })).status).toBe(400);
+  const edits = await Promise.all([
+    units("PUT", first, "/" + original.id, { title: "First", revision: original.revision }),
+    units("PUT", first, "/" + original.id, { title: "A", description: "Second", revision: original.revision }),
+  ]);
+  expect(edits.map(result => result.status).sort()).toEqual([200, 409]);
+  const a = unitDto.parse(await edits.find(result => result.status === 200)!.json());
+  expect(a.revision).toBe(1);
+  expect(await edits.find(result => result.status === 409)!.json()).toMatchObject({ current: a });
+  const replay = await units("POST", keyed, "", { title: "A" });
+  expect(replay.status).toBe(200);
+  expect(await replay.json()).toEqual(a);
   expect((await units("DELETE", second, "/" + a.id)).status).toBe(404);
   const c = unitDto.parse(await (await units("POST", first, "", { title: "C" })).json());
   // Studying existing material and creating cards manually need no provider, including on D1.
@@ -80,6 +98,7 @@ async function checkMutations(
   expect(await (await units("PUT", first, "/order", retry)).json()).toEqual([a, b, c]);
   expect((await write("DELETE", first)).status).toBe(409);
   expect((await units("DELETE", first, "/" + a.id)).status).toBe(204);
+  expect((await units("POST", keyed, "", { title: "A" })).status).toBe(410);
   expect((await units("DELETE", first, "/" + b.id)).status).toBe(204);
   expect((await units("DELETE", first, "/" + c.id)).status).toBe(204);
   expect((await write("DELETE", first)).status).toBe(204);

@@ -38,6 +38,7 @@ export function documentRoutes(actions?: ReturnType<typeof documentActions>) {
     const result = await actions.upload(c.get("scope"), name.data, bytes, c.req.query("ocr") === "all", key);
     if (!result) return c.json(missing, 404);
     if (typeof result === "string") {
+      if (result === "importDeleted") return c.json({ error: result }, 410);
       if (result === "keyConflict" || result === "importPending") return c.json({ error: result }, 409);
       return c.json({ error: result }, result === "busy" ? 503 : result === "limit" ? 413 : 422);
     }
@@ -64,6 +65,7 @@ export function documentRoutes(actions?: ReturnType<typeof documentActions>) {
     const result = await actions.update(c.get("scope"), c.req.param("id"), c.req.valid("json"));
     if (result === "missing") return c.json(missing, 404);
     if (result === "invalid") return c.json({ error: "Invalid page" }, 400);
+    if (typeof result === "object") return c.json(result, 409);
     return c.body(null, 204);
   });
 

@@ -16,7 +16,11 @@ export async function applyDocumentChange(cache: QueryClient, location: Document
       return docs.some(doc => doc.id === action.created.id) ? docs : [...docs, action.created];
     }
     if ("change" in action) {
-      return docs.map(doc => doc.id === action.id ? { ...doc, ...action.change } : doc);
+      const { id, change } = action;
+      return docs.map(doc => {
+        if (doc.id !== id || ("readingRevision" in change && change.readingRevision < doc.readingRevision)) return doc;
+        return { ...doc, ...change };
+      });
     }
     return docs.filter(doc => doc.id !== action.id);
   });

@@ -1,13 +1,15 @@
 import {
-  documentDto, maxBytes, pageTexts, type DocumentChange, type DocumentDto, type PageText,
+  documentDto, maxBytes, pageTexts, readingPosition, type DocumentDto, type PageText, type ReadingPosition,
 } from "@attainment/contracts/documents";
 import { applyDocumentChange, documentKey, type DocumentLocation } from "./document-cache";
+import { forgetReadingPosition, type ReadingWrite } from "./reading-position";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 export interface DocumentClient {
   list(location: DocumentLocation, signal: AbortSignal): Promise<DocumentDto[]>;
   upload(location: DocumentLocation, file: File, force: boolean, key: string): Promise<DocumentDto>;
-  update(location: DocumentLocation, id: string, change: DocumentChange): Promise<void>;
+  update(location: DocumentLocation, id: string, change: { name: string }): Promise<void>;
+  writeReadingPosition(location: DocumentLocation, id: string, position: ReadingPosition): Promise<ReadingWrite>;
   remove(location: DocumentLocation, id: string): Promise<void>;
   text(location: DocumentLocation, id: string, signal: AbortSignal): Promise<PageText[]>;
   file(location: DocumentLocation, id: string): string;
@@ -25,19 +27,31 @@ const errors: Record<string, string> = {
   busy: "Hay otras importaciones en curso. Inténtalo más tarde.",
 };
 
+export class DeletedDocumentImport extends Error {
+  constructor() {
+    super("El PDF de esta importación ya se eliminó.");
+  }
+}
+
 function path({ categoryId, unitId }: DocumentLocation) {
   return `/api/categories/${encodeURIComponent(categoryId)}/units/${encodeURIComponent(unitId)}/documents`;
 }
 
-async function request(url: string, options: RequestInit) {
+async function request(url: string, options: RequestInit, acceptConflict = false) {
   const response = await fetch(url, options);
+  if (acceptConflict && response.status === 409) return response;
   if (response.status === 501) throw new Error("Este host no tiene almacenamiento PDF configurado.");
   if (response.status === 404) throw new Error("La unidad o el documento ya no existe.");
+  if (response.status === 410 && options.method === "POST") throw new DeletedDocumentImport();
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new Error(errors[body?.error] ?? "No se pudo completar la operación.");
   }
   return response;
+}
+
+function patch(change: { name: string } | ReadingPosition) {
+  return { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change) };
 }
 
 export const httpDocuments: DocumentClient = {
@@ -56,9 +70,12 @@ export const httpDocuments: DocumentClient = {
     return documentDto.parse(await response.json());
   },
   async update(location, id, change) {
-    await request(path(location) + "/" + id, {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change),
-    });
+    await request(path(location) + "/" + id, patch(change));
+  },
+  async writeReadingPosition(location, id, position) {
+    const response = await request(path(location) + "/" + id, patch(position), true);
+    if (response.status === 409) return { position: readingPosition.parse(await response.json()), conflict: true };
+    return { position: { ...position, readingRevision: position.readingRevision + 1 }, conflict: false };
   },
   async remove(location, id) {
     await request(path(location) + "/" + id, { method: "DELETE" });
@@ -71,7 +88,7 @@ export const httpDocuments: DocumentClient = {
 };
 
 export type ImportRequest = { file: File; force: boolean; key: string };
-type Write = ImportRequest | { id: string; change: DocumentChange } | { id: string };
+type Write = ImportRequest | { id: string; change: { name: string } } | { id: string };
 
 export function useDocumentWrite(client: DocumentClient, location: DocumentLocation) {
   const cache = useQueryClient();
@@ -87,7 +104,10 @@ export function useDocumentWrite(client: DocumentClient, location: DocumentLocat
     },
     onSuccess: (created, action) => {
       if (created) return applyDocumentChange(cache, location, { created });
-      if ("id" in action) return applyDocumentChange(cache, location, action);
+      if ("id" in action) {
+        if (!("change" in action)) forgetReadingPosition(action.id);
+        return applyDocumentChange(cache, location, action);
+      }
     },
     onError: () => { void cache.invalidateQueries({ queryKey: key, exact: true }); },
   });

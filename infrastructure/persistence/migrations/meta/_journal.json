@@ -78,6 +78,20 @@
       "when": 1798017205807,
       "tag": "0010_exam_creations",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798032393652,
+      "tag": "0011_local_write_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798033947464,
+      "tag": "0012_reading_revision",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `documents` ADD `reading_revision` integer DEFAULT 0 NOT NULL;

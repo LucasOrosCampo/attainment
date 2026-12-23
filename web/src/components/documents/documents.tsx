@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { documentKey, type DocumentLocation } from "@/lib/document-cache";
-import { useDocumentWrite, type ImportRequest } from "@/lib/documents";
+import { DeletedDocumentImport, useDocumentWrite, type ImportRequest } from "@/lib/documents";
 import { cn } from "@/lib/utils";
 
 const Reader = lazy(() => import("./reader"));
@@ -30,7 +30,7 @@ export function Documents(location: DocumentLocation) {
   const [force, setForce] = useState(false);
   const [progress, setProgress] = useState("");
   const importing = useRef(false);
-  const [errors, setErrors] = useState<{ request: ImportRequest; message: string }[]>([]);
+  const [errors, setErrors] = useState<{ request: ImportRequest; message: string; retry: boolean }[]>([]);
 
   async function upload(requests: ImportRequest[]) {
     if (busy || importing.current || !requests.length) return;
@@ -43,7 +43,7 @@ export function Documents(location: DocumentLocation) {
           await write.mutateAsync(request);
         } catch (error) {
           const message = error instanceof Error ? error.message : "Error al importar.";
-          setErrors(previous => [...previous, { request, message }]);
+          setErrors(previous => [...previous, { request, message, retry: !(error instanceof DeletedDocumentImport) }]);
         }
       }
     } finally {
@@ -98,11 +98,11 @@ export function Documents(location: DocumentLocation) {
           </Button>
         </div>
         {errors.length > 0 && <div role="alert" className="text-sm text-destructive [overflow-wrap:anywhere]">
-          {errors.map(({ request, message }) => (
+          {errors.map(({ request, message, retry }) => (
             <div key={request.key} className="flex flex-wrap items-center gap-2">
               <p>{request.file.name} · {message}</p>
-              <Button variant="outline" type="button" disabled={busy}
-                onClick={() => { void upload([request]); }}>Reintentar importación</Button>
+              {retry && <Button variant="outline" type="button" disabled={busy}
+                onClick={() => { void upload([request]); }}>Reintentar importación</Button>}
             </div>
           ))}
         </div>}

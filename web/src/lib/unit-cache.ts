@@ -45,7 +45,7 @@ export async function applyUnitChange(client: QueryClient, categoryId: string, c
     const units = [...current.units];
     const index = units.findIndex(unit => unit.id === change.saved.id);
     if (index < 0) units.push(change.saved);
-    else units[index] = change.saved;
+    else if (units[index].revision <= change.saved.revision) units[index] = change.saved;
     return { ...current, units };
   });
   void client.invalidateQueries({ queryKey });

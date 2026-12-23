@@ -5,15 +5,15 @@ export const maxPages = 500;
 export const extractionTimeout = 15 * 60_000;
 export type DocumentScope = UnitScope & { unitId: string };
 export type PageText = { source: "pdf" | "ocr"; text: string };
-export type DocumentInfo = {
+export type ReadingPosition = { lastPage: number; readingRevision: number };
+export type DocumentInfo = ReadingPosition & {
   id: string;
   name: string;
   bytes: number;
   pageCount: number;
   ocrPages: number;
-  lastPage: number;
 };
-export type DocumentChange = { name: string } | { lastPage: number };
+export type DocumentChange = { name: string } | ReadingPosition;
 export type ImportError = "invalid" | "encrypted" | "limit" | "busy" | "failed";
 export type DocumentStatus = "importing" | "ready" | "deleting" | "discarding";
 export type DocumentReservation = Pick<DocumentInfo, "id" | "name" | "bytes"> & {
@@ -25,7 +25,7 @@ export type DocumentReservation = Pick<DocumentInfo, "id" | "name" | "bytes"> & 
 export interface DocumentRepository {
   list(scope: DocumentScope): Promise<(DocumentInfo & { deletionPending?: boolean })[] | null>;
   reserve(scope: DocumentScope, input: DocumentReservation): Promise<
-    (DocumentInfo & { status: DocumentStatus; fingerprint: string | null }) | null
+    (DocumentInfo & { status: DocumentStatus; fingerprint: string | null }) | "importDeleted" | "keyConflict" | null
   >;
   finish(scope: DocumentScope, info: DocumentInfo, pages: PageText[]): Promise<boolean>;
   find(scope: DocumentScope, id: string): Promise<DocumentInfo | null>;
@@ -79,9 +79,11 @@ export function documentActions(repo: DocumentRepository, storage: PdfStorage, e
         expiresAt: Date.now() + extractionTimeout + 60_000,
       });
       if (!reservation) return null;
+      if (typeof reservation === "string") return reservation;
       if (reservation.id !== id) {
         if (reservation.fingerprint !== fingerprint) return "keyConflict" as const;
         if (reservation.status === "ready") return { info: reservation, replayed: true };
+        if (reservation.status === "deleting") return "importDeleted" as const;
         return "importPending" as const;
       }
 
@@ -91,7 +93,7 @@ export function documentActions(repo: DocumentRepository, storage: PdfStorage, e
         const pages = await extractor.extract(id, forceOcr);
         if (typeof pages === "string") return pages;
         const info = {
-          id, name, bytes: bytes.length, pageCount: pages.length, lastPage: 1,
+          id, name, bytes: bytes.length, pageCount: pages.length, lastPage: 1, readingRevision: 0,
           ocrPages: pages.filter(page => page.source === "ocr").length,
         };
         committed = await repo.finish(scope, info, pages);
@@ -106,10 +108,14 @@ export function documentActions(repo: DocumentRepository, storage: PdfStorage, e
       return info && { info, bytes: await storage.read(info.id) };
     },
     async update(scope: DocumentScope, id: string, change: DocumentChange) {
+      if ("name" in change) return await repo.update(scope, id, change) ? "ok" : "missing";
       const info = await repo.find(scope, id);
       if (!info) return "missing";
-      if ("lastPage" in change && change.lastPage > info.pageCount) return "invalid";
-      return await repo.update(scope, id, change) ? "ok" : "missing";
+      if (change.lastPage > info.pageCount) return "invalid";
+      if (await repo.update(scope, id, change)) return "ok";
+      const current = await repo.find(scope, id);
+      if (!current) return "missing";
+      return { lastPage: current.lastPage, readingRevision: current.readingRevision };
     },
     async remove(scope: DocumentScope, id: string) {
       if (!await repo.beginDelete(scope, id)) return "missing";

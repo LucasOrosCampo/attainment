@@ -1,5 +1,8 @@
 import { expect, test, vi } from "vitest";
-import { finishExamSubmission } from "../web/src/lib/exam-submission.ts";
+import {
+  finishExamSubmission, forgetExamSubmission, pendingExamSubmissions, rememberExamSubmission,
+} from "../web/src/lib/exam-submission.ts";
+import { browserStorage } from "./storage-fixture.ts";
 
 const path = "/api/exams/exam/attempts";
 const snapshot = { id: "00000000-0000-4000-8000-000000000001", answers: [1] };
@@ -34,4 +37,40 @@ test("recovery waits for a definitive 404 before resending the same submission",
     [path + "/" + snapshot.id, "GET", undefined],
     [path, "POST", JSON.stringify(snapshot)],
   ]);
+});
+
+test("a hung submission times out and looks up the same ID", async ({ onTestFinished }) => {
+  vi.useFakeTimers();
+  const send = vi.fn<typeof fetch>()
+    .mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
+      options!.signal!.addEventListener("abort", () => reject(new Error("Timed out")));
+    }))
+    .mockResolvedValueOnce(Response.json(result));
+  vi.stubGlobal("fetch", send);
+  onTestFinished(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+  const finished = finishExamSubmission(path, snapshot, false);
+  await vi.advanceTimersByTimeAsync(9_999);
+  expect(send).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  await expect(finished).resolves.toEqual(result);
+  expect(send.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  expect(send.mock.calls[1][0]).toBe(path + "/" + snapshot.id);
+});
+
+test("attempts persist across reloads and confirming one leaves the other intact", async ({ onTestFinished }) => {
+  vi.stubGlobal("localStorage", browserStorage());
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  const another = { id: crypto.randomUUID(), answers: [2] };
+  expect(rememberExamSubmission(path, snapshot)).toBe(true);
+  expect(rememberExamSubmission(path, another)).toBe(true);
+  vi.resetModules();
+  const reloaded = await import("../web/src/lib/exam-submission.ts");
+  expect(reloaded.pendingExamSubmissions(path, 1)).toEqual([snapshot, another]);
+  expect(reloaded.pendingExamSubmissions("/api/exams/other/attempts", 1)).toEqual([]);
+  reloaded.forgetExamSubmission(path, snapshot.id);
+  expect(reloaded.pendingExamSubmissions(path, 1)).toEqual([another]);
+  reloaded.forgetExamSubmission(path, another.id);
+  forgetExamSubmission(path, snapshot.id);
+  forgetExamSubmission(path, another.id);
+  expect(pendingExamSubmissions(path, 1)).toEqual([]);
 });

@@ -71,7 +71,9 @@ try {
   assert.equal(doc.pageCount, 2);
   assert.equal(doc.ocrPages, 1);
   const pdfUrl = unitUrl + "/documents/" + doc.id;
-  await request(pdfUrl, 204, "PATCH", { lastPage: 2 });
+  await request(pdfUrl, 204, "PATCH", { lastPage: 2, readingRevision: doc.readingRevision });
+  assert.deepEqual(await request(pdfUrl, 409, "PATCH", { lastPage: 1, readingRevision: doc.readingRevision }),
+    { lastPage: 2, readingRevision: doc.readingRevision + 1 });
   const extracted = await request(pdfUrl + "/text", 200);
   assert.equal(extracted[1].source, "ocr");
   const input = { ...models[0], consent: true, documentId: doc.id, first: 1, last: 1, count: 1 };
