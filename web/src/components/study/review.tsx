@@ -25,7 +25,7 @@ type Session = {
   queue: string[];
   free: boolean;
   index: number;
-  completed: number;
+  skipped: number;
   grades: Grade[];
   undo?: Version;
 };
@@ -91,7 +91,7 @@ export function Review({ cards, location, client, busy, change, refresh, reconci
     reveal(undefined);
     setBlocked(false);
     setNotice("");
-    set({ free, queue: (free ? enabled : due).map(card => card.id), index: 0, completed: 0, grades: [] });
+    set({ free, queue: (free ? enabled : due).map(card => card.id), index: 0, skipped: 0, grades: [] });
   }
 
   if (!session) {
@@ -108,7 +108,9 @@ export function Review({ cards, location, client, busy, change, refresh, reconci
     </Card>;
   }
 
-  const { queue, index, free, undo } = session;
+  const { queue, index, free, undo, skipped } = session;
+  const total = queue.length + skipped;
+  const processed = index + skipped;
   const currentSession = session;
   function showAnswer() {
     if (canReveal && card) reveal({ id: card.id, version: card.version });
@@ -137,17 +139,23 @@ export function Review({ cards, location, client, busy, change, refresh, reconci
     }
   }
 
-  function advance(skipped: boolean, grade?: Grade, saved?: StudyCard) {
+  function advance(grade?: Grade, saved?: StudyCard) {
     reveal(undefined);
     setBlocked(false);
     setNotice("");
     set({
       ...currentSession,
       index: index + 1,
-      completed: currentSession.completed + (skipped ? 0 : 1),
       grades: grade === undefined ? currentSession.grades : [...currentSession.grades, grade],
       undo: saved && { id: saved.id, version: saved.version },
     });
+  }
+
+  function skip() {
+    reveal(undefined);
+    setBlocked(false);
+    setNotice("");
+    set({ ...currentSession, queue: queue.filter((_, position) => position !== index), skipped: skipped + 1 });
   }
 
   async function rate(grade: Grade) {
@@ -155,7 +163,7 @@ export function Review({ cards, location, client, busy, change, refresh, reconci
     try {
       const saved = await change(card.id, { action: "grade", version: card.version, grade });
       tick(Date.now());
-      advance(false, grade, saved);
+      advance(grade, saved);
     } catch (error) {
       await recover(error);
     }
@@ -170,7 +178,7 @@ export function Review({ cards, location, client, busy, change, refresh, reconci
       setNotice("");
       set({
         ...currentSession, undo: undefined, index: index - 1,
-        completed: currentSession.completed - 1, grades: currentSession.grades.slice(0, -1),
+        grades: currentSession.grades.slice(0, -1),
       });
     } catch (error) {
       await recover(error, true);
@@ -186,12 +194,12 @@ export function Review({ cards, location, client, busy, change, refresh, reconci
       if (grade && !free && shown) void rate(grade);
     }}>
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-      <span>{free ? "Práctica libre · sin cambiar fechas" : "Repaso"} · {Math.min(index + 1, queue.length)} de {queue.length}</span>
+      <span>{free ? "Práctica libre · sin cambiar fechas" : "Repaso"} · {Math.min(processed + 1, total)} de {total}</span>
       <Button variant="ghost" disabled={pending} onClick={() => {
         set(undefined); tick(Date.now()); requestAnimationFrame(() => start.current?.focus());
       }}>Cerrar sesión de estudio</Button>
     </div>
-    <progress className="h-1.5 w-full accent-primary" aria-label="Tarjetas procesadas" value={index} max={queue.length} />
+    <progress className="h-1.5 w-full accent-primary" aria-label="Tarjetas procesadas" value={processed} max={total} />
     {notice && <p role="status">{notice}</p>}
     {blocked && <Button variant="outline" disabled={pending} onClick={() => void reload()}>Actualizar tarjetas</Button>}
     {id ? <>
@@ -202,7 +210,7 @@ export function Review({ cards, location, client, busy, change, refresh, reconci
             <p className="whitespace-pre-wrap text-lg">{card.back}</p>
             {!!card.page && <p className="text-sm text-muted-foreground">{card.document} · Pág. {card.page} · «{card.quote}»</p>}
           </div>
-          {free ? <Button disabled={pending} onClick={() => advance(false)}>Siguiente</Button> :
+          {free ? <Button disabled={pending} onClick={() => advance()}>Siguiente</Button> :
             estimate.isError ? <Button variant="outline" onClick={() => void estimate.refetch()}>Reintentar estimación</Button> :
             intervals ? <>
               <p className="text-sm text-muted-foreground">Intervalos estimados. Se calculan de nuevo al guardar la valoración.</p>
@@ -216,11 +224,11 @@ export function Review({ cards, location, client, busy, change, refresh, reconci
         </> : <Button disabled={!canReveal} onClick={showAnswer}>Mostrar respuesta · Espacio</Button>}
       </>}
       {(unavailable || blocked || estimate.isError) &&
-        <Button variant="ghost" disabled={pending} onClick={() => advance(true)}>Omitir tarjeta</Button>}
+        <Button variant="ghost" disabled={pending} onClick={skip}>Omitir tarjeta</Button>}
     </> : <div role="status" className="space-y-3">
       <h3 className="text-xl font-semibold">Sesión completada</h3>
-      <p>{session.completed} {session.completed === 1 ? "tarjeta repasada" : "tarjetas repasadas"}</p>
-      {index > session.completed && <p>{index - session.completed} {index - session.completed === 1 ? "tarjeta omitida" : "tarjetas omitidas"}</p>}
+      <p>{index} {index === 1 ? "tarjeta repasada" : "tarjetas repasadas"}</p>
+      {skipped > 0 && <p>{skipped} {skipped === 1 ? "tarjeta omitida" : "tarjetas omitidas"}</p>}
       {!free && <p>{ratings.map((label, i) => label + " " + session.grades.filter(g => g === i + 1).length).join(" · ")}</p>}
       {next && <p>{status(next)}</p>}
     </div>}
