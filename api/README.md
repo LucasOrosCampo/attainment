@@ -20,12 +20,16 @@ Las [rutas de unidades](units.ts) comparten el prefijo `/api/categories/:categor
 | Método y sufijo | Resultado |
 | --- | --- |
 | `GET` | 200 con `{ category, units }` en orden de estudio |
-| `POST` | 201 con la unidad añadida al final |
-| `PUT /:id` | 200 con la unidad actualizada en la misma posición |
+| `POST` | 201 con la unidad añadida al final, 200 al repetir una creación ya confirmada |
+| `PUT /:id` | 200 con la unidad actualizada en la misma posición, 409 con `current` si la revisión es obsoleta |
 | `DELETE /:id` | 204 sin cuerpo o 409 si la unidad contiene documentos |
 | `PUT /order` | 200 con el nuevo listado ordenado |
 
-Para crear o editar envía, por ejemplo, `{"title":"Anatomía","description":"Estudio del corazón"}`. El título admite de 1 a 150 caracteres y la descripción hasta 2000. Si omites la descripción se guarda una cadena vacía. La respuesta incluye también el UUID de la unidad en `id`.
+Para crear envía, por ejemplo, `{"title":"Anatomía","description":"Estudio del corazón"}`. El título admite de 1 a 150 caracteres y la descripción hasta 2000. Si omites la descripción se guarda una cadena vacía. La respuesta incluye el UUID de la unidad en `id` y la revisión numérica en `revision`.
+
+Para reintentar una creación tras perder la respuesta, envía el mismo UUID en `Idempotency-Key` y el mismo cuerpo. Una repetición válida devuelve la unidad actual. Reutilizar la clave con otros datos devuelve 409. Si la unidad ya se eliminó, devuelve 410.
+
+Para editar envía también la `revision` de la unidad que abriste en el editor. Cada edición aceptada aumenta esa revisión.
 
 ### Reordenar sin perder cambios
 
@@ -59,4 +63,4 @@ Las [rutas de documentos](documents.ts) usan el prefijo `/api/categories/:catego
 La API acepta un PDF por petición. Los nombres admiten de 1 a 180 caracteres sin barras ni caracteres de control. Una entrada incorrecta devuelve 400, un exceso de tamaño devuelve 413 y un tipo de archivo incorrecto devuelve 415. Un PDF dañado o protegido por contraseña, o un error de extracción, devuelve 422. Si el host está ocupado, devuelve 503.
 
 
-Para reintentar un `POST` tras un error de red, envía el mismo encabezado `Idempotency-Key` y los mismos bytes, nombre y modo de OCR. La clave admite hasta 128 caracteres ASCII alfanuméricos, guion o guion bajo. Si el PDF ya está guardado en esa unidad, el reintento devuelve 200 con el mismo identificador. Si la importación sigue en curso o se está limpiando, devuelve 409 con `importPending`. Usar la misma clave para otra entrada devuelve 409 con `keyConflict`.
+Para reintentar un `POST` tras un error de red, envía el mismo encabezado `Idempotency-Key` y los mismos bytes, nombre y modo de OCR. La clave admite hasta 128 caracteres ASCII alfanuméricos, guion o guion bajo. Si el PDF ya está guardado en esa unidad, el reintento devuelve 200 con el mismo identificador. Si la importación sigue en curso o se está limpiando, devuelve 409 con `importPending`. Si el PDF ya se eliminó o se está borrando, devuelve 410 con `importDeleted`. Usar la misma clave para otra entrada devuelve 409 con `keyConflict`.

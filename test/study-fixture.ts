@@ -15,8 +15,9 @@ export async function setupStudy(items: unknown[]) {
   const ownerId = await resolveUser(db.users)(identity);
   const category = await db.categories.insert(ownerId, { name: "Salud", icon: "heart", color: "rose" });
   const categoryId = category!.id;
-  const unit = await db.units.insert({ categoryId, ownerId }, { title: "Anatomía", description: "" });
-  const scope = { ownerId, categoryId, unitId: unit!.id };
+  const created = await db.units.insert({ categoryId, ownerId }, { title: "Anatomía", description: "" });
+  if (!created || typeof created === "string") throw new Error("Could not create fixture unit");
+  const scope = { ownerId, categoryId, unitId: created.unit.id };
   async function addDocument() {
     const info = { id: crypto.randomUUID(), name: "Apuntes", bytes: 42, pageCount: 1, lastPage: 1, ocrPages: 1 };
     await db.documents.reserve(scope, { ...info, importKey: null, fingerprint: null, expiresAt: Date.now() + 1000 });
@@ -29,7 +30,7 @@ export async function setupStudy(items: unknown[]) {
   const connectApi = () => composeApi(db, request => request.headers.has("other") ? { ...identity, subject: "other" } : identity,
     { models: [model], complete });
   let api = connectApi();
-  const base = "/api/categories/" + categoryId + "/units/" + unit!.id;
+  const base = "/api/categories/" + categoryId + "/units/" + scope.unitId;
   return {
     selection: { ...model, first: 1, last: 1, count: items.length, documentId, consent: false },
     get db() { return db; },

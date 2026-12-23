@@ -6,15 +6,16 @@ import { applyCategoryChange } from "../web/src/lib/category-cache.ts";
 import { applyUnitChange, unitKey, unitLookup, unitMutation } from "../web/src/lib/unit-cache.ts";
 
 const category: CategoryDto = { id: "1", name: "Física", color: "blue", icon: "atom" };
-const first = { id: "a", title: "Luz", description: "" };
-const second = { id: "b", title: "Sonido", description: "" };
-const edited = { ...first, description: "El espectro visible" };
+const first = { id: "a", title: "Luz", description: "", revision: 0 };
+const second = { id: "b", title: "Sonido", description: "", revision: 0 };
+const edited = { ...first, description: "El espectro visible", revision: 1 };
 const queryKey = unitKey(category.id);
 const order = { expectedIds: [first.id, second.id], ids: [second.id, first.id] };
 
 test.each([
   { operation: "create", before: [first], change: { saved: second }, after: [first, second] },
   { operation: "edit", before: [first, second], change: { saved: edited }, after: [edited, second] },
+  { operation: "late replay after edit", before: [edited, second], change: { saved: first }, after: [edited, second] },
   { operation: "delete", before: [first], change: { deletedId: first.id }, after: [] },
   { operation: "reorder after edit", before: [edited, second], change: { order }, after: [second, edited] },
   { operation: "late reorder after delete", before: [second], change: { order }, after: [second] },

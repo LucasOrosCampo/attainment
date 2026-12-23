@@ -32,7 +32,7 @@ async function setup() {
   const path = base + "/" + unit.id + "/documents";
   const listFiles = () => readdir(join(directory, "documents"));
   return {
-    api, db, directory, path, listFiles, unit, other, category,
+    api, get db() { return db; }, directory, path, listFiles, unit, other, category,
     async restart() { db.close(); db = await openDatabase(directory); },
     async close() { db.close(); await rm(directory, { recursive: true, force: true }); },
   };
@@ -170,7 +170,8 @@ test("reconciliation removes expired reservations and legacy orphans while prese
 });
 
 test("an import key survives a lost response and restart and prevents concurrent duplicate OCR", async ({ onTestFinished }) => {
-  const { api, db, path, restart, listFiles, close } = await setup();
+  const instance = await setup();
+  const { api, db, path, restart, listFiles, close } = instance;
   onTestFinished(close);
   let release!: () => void;
   let entered!: () => void;
@@ -206,4 +207,23 @@ test("an import key survives a lost response and restart and prevents concurrent
   expect(replay.status).toBe(200);
   expect([await replay.json()]).toEqual(list);
   expect(await listFiles()).toHaveLength(1);
+  const doc = documentDto.array().parse(list)[0];
+  const remove = () => api().request(path + "/" + doc.id, { method: "DELETE", headers });
+  const pdfs = instance.db.pdfs;
+  const { remove: removeFile } = pdfs;
+  pdfs.remove = async () => { throw new Error("Busy"); };
+  expect((await remove()).status).toBe(503);
+  expect((await uploadWithKey()).status).toBe(410);
+  pdfs.remove = removeFile;
+  await restart();
+  instance.db.extractor.extract = async () => {
+    throw new Error("A deleted import must not run extraction again");
+  };
+  const deleted = await uploadWithKey();
+  expect(deleted.status).toBe(410);
+  expect(await deleted.json()).toEqual({ error: "importDeleted" });
+  expect((await uploadWithKey("Test", "all")).status).toBe(409);
+  expect(await listFiles()).toEqual([]);
+  expect(await (await api().request(path, { headers })).json()).toEqual([]);
+  expect((await api().request(path.slice(0, -"/documents".length), { method: "DELETE", headers })).status).toBe(204);
 });

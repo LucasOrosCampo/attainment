@@ -10,7 +10,9 @@ export const unitRequest = z.strictObject({
 });
 const orderIds = z.array(z.uuid()).min(1);
 export const orderRequest = z.strictObject({ expectedIds: orderIds, ids: orderIds });
-export const unitDto = unitRequest.extend({ id: z.uuid() });
+export const unitCreationKey = z.uuid();
+export const unitUpdateRequest = unitRequest.extend({ revision: z.int().nonnegative() });
+export const unitDto = unitUpdateRequest.extend({ id: z.uuid() });
 export const unitList = unitDto.array();
 export const unitCollection = z.strictObject({ category: categoryDto, units: unitList });
 

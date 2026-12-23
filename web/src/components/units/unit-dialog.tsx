@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2, X } from "lucide-react";
@@ -8,7 +8,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { applyUnitChange, unitKey, unitMutation } from "@/lib/unit-cache";
-import { MissingUnit, NonEmptyUnit, type UnitClient } from "@/lib/units";
+import { DeletedUnitCreation, MissingUnit, NonEmptyUnit, UnitCreationConflict, UnitEditConflict, type UnitClient } from "@/lib/units";
 
 export type UnitAction = { kind: "create" } | { kind: "edit" | "delete"; unit: UnitDto };
 
@@ -24,27 +24,48 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
   const queryClient = useQueryClient();
   const deleting = action.kind === "delete";
   const current = action.kind === "create" ? undefined : action.unit;
+  const [baseline, setBaseline] = useState(current);
+  const creation = useRef<{ key: string; details: UnitRequest }>(null);
   const title = deleting ? "Eliminar unidad" : current ? "Editar unidad" : "Nueva unidad";
-  const { register, handleSubmit, formState: { errors } } = useForm<UnitRequest>({
+  const { register, handleSubmit, getValues, reset, formState: { errors } } = useForm<UnitRequest>({
     defaultValues: { title: current?.title ?? "", description: current?.description ?? "" },
   });
-  const { mutate, isPending, error } = useMutation({
+  const { mutate, isPending, error, reset: resetMutation } = useMutation({
     ...unitMutation(categoryId),
     mutationFn: async (details: UnitRequest) => {
       if (action.kind === "delete") {
         await client.remove(categoryId, action.unit.id);
         return { deletedId: action.unit.id };
       }
-      const saved = action.kind === "edit"
-        ? await client.update(categoryId, action.unit.id, details)
-        : await client.create(categoryId, details);
-      return { saved };
+      if (action.kind === "edit") {
+        return { saved: await client.update(categoryId, action.unit.id, details, baseline!.revision) };
+      }
+      const { key, details: original } = creation.current ??= { key: crypto.randomUUID(), details };
+      return { saved: await client.create(categoryId, original, key) };
     },
     onSuccess: change => applyUnitChange(queryClient, categoryId, change),
     onError(error) {
-      if (error instanceof MissingUnit) void queryClient.invalidateQueries({ queryKey: unitKey(categoryId) });
+      if (error instanceof UnitEditConflict) void applyUnitChange(queryClient, categoryId, { saved: error.current });
+      else if (creation.current || error instanceof MissingUnit) {
+        void queryClient.invalidateQueries({ queryKey: unitKey(categoryId) });
+      }
     },
   });
+  const conflict = error instanceof UnitEditConflict ? error.current : undefined;
+  const blocked = error instanceof MissingUnit || error instanceof NonEmptyUnit ||
+    error instanceof UnitCreationConflict || error instanceof DeletedUnitCreation;
+  const retryCreation = !!(error && creation.current && !blocked);
+  const save = (details: UnitRequest) => mutate(details, { onSuccess: () => onClose(true) });
+
+  function reviewCurrentVersion(latest: UnitDto) {
+    const values = getValues();
+    reset({
+      title: values.title.trim() === baseline!.title ? latest.title : values.title,
+      description: values.description.trim() === baseline!.description ? latest.description : values.description,
+    });
+    setBaseline(latest);
+    resetMutation();
+  }
 
   useLayoutEffect(() => {
     const element = dialog.current!;
@@ -57,7 +78,12 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
     <dialog ref={dialog} aria-labelledby="unit-dialog-title"
       onCancel={event => { event.preventDefault(); if (!isPending) onClose(false); }}
       className="m-auto max-h-[92dvh] w-[min(32rem,94vw)] rounded-xl bg-card text-foreground shadow-xl backdrop:bg-black/40">
-      <form className="space-y-5 p-5 sm:p-7" onSubmit={handleSubmit(values => mutate(values, { onSuccess: () => onClose(true) }))}>
+      <form className="space-y-5 p-5 sm:p-7" onSubmit={event => {
+        event.preventDefault();
+        if (isPending || blocked || conflict) return;
+        if (retryCreation) save(creation.current!.details);
+        else void handleSubmit(save)(event);
+      }}>
         <div className="flex items-center justify-between gap-2">
           <h2 id="unit-dialog-title" className="text-xl font-semibold tracking-tight">{title}</h2>
           <Button type="button" size="compact" variant="ghost" aria-label="Cerrar"
@@ -69,7 +95,7 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
             Esta acción no se puede deshacer.
           </p>
         ) : (
-          <fieldset disabled={isPending} className="min-w-0 space-y-5">
+          <fieldset disabled={isPending || retryCreation} className="min-w-0 space-y-5">
             <div>
               <label htmlFor="unit-title" className="text-sm font-semibold">Título</label>
               <Input id="unit-title" className="mt-2" maxLength={maxTitleLength} placeholder="Ej. Anatomía cardiovascular"
@@ -87,15 +113,27 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
             </div>
           </fieldset>
         )}
-        {error && <p role="alert" className="text-sm text-destructive">
+        {conflict && <div className="space-y-2 rounded-md border p-3 text-sm [overflow-wrap:anywhere]">
+          <p role="alert">La unidad cambió mientras la editabas. Revisa la versión guardada antes de volver a guardar.</p>
+          <p><strong>Título guardado</strong> · {conflict.title}</p>
+          <p className="whitespace-pre-wrap"><strong>Descripción guardada</strong> · {conflict.description || "Sin descripción"}</p>
+          <Button type="button" variant="outline" onClick={() => reviewCurrentVersion(conflict)}>
+            Combinar con mis cambios
+          </Button>
+        </div>}
+        {error && !conflict && <p role="alert" className="text-sm text-destructive">
           {error instanceof NonEmptyUnit ? "Esta unidad contiene documentos, tarjetas o exámenes. Elimínalos antes de borrar la unidad."
-            : error instanceof MissingUnit ? "La categoría o la unidad ya no existe." : "No se pudo guardar el cambio. Vuelve a intentarlo."}
+            : error instanceof MissingUnit ? "La categoría o la unidad ya no existe."
+            : error instanceof UnitCreationConflict ? "Esta solicitud de creación ya se usó. Revisa la lista de unidades."
+            : error instanceof DeletedUnitCreation ? "La unidad de esta solicitud ya se eliminó."
+            : retryCreation ? "No se pudo confirmar la creación. Puedes reintentar con los mismos datos."
+            : "No se pudo guardar el cambio. Vuelve a intentarlo."}
         </p>}
         <div className="flex flex-wrap justify-end gap-2 border-t pt-5">
           <Button data-cancel type="button" variant="ghost" disabled={isPending} onClick={() => onClose(false)}>Cancelar</Button>
-          <Button type="submit" variant={deleting ? "danger" : "default"} disabled={isPending || error instanceof MissingUnit || error instanceof NonEmptyUnit}>
+          <Button type="submit" variant={deleting ? "danger" : "default"} disabled={isPending || blocked || !!conflict}>
             {deleting && <Trash2 />}
-            {isPending ? "Procesando…" : deleting ? "Eliminar" : current ? "Guardar cambios" : "Crear unidad"}
+            {isPending ? "Procesando…" : deleting ? "Eliminar" : current ? "Guardar cambios" : retryCreation ? "Reintentar creación" : "Crear unidad"}
           </Button>
         </div>
       </form>

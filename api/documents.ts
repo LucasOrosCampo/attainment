@@ -38,6 +38,7 @@ export function documentRoutes(actions?: ReturnType<typeof documentActions>) {
     const result = await actions.upload(c.get("scope"), name.data, bytes, c.req.query("ocr") === "all", key);
     if (!result) return c.json(missing, 404);
     if (typeof result === "string") {
+      if (result === "importDeleted") return c.json({ error: result }, 410);
       if (result === "keyConflict" || result === "importPending") return c.json({ error: result }, 409);
       return c.json({ error: result }, result === "busy" ? 503 : result === "limit" ? 413 : 422);
     }

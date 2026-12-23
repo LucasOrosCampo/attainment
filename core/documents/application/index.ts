@@ -25,7 +25,7 @@ export type DocumentReservation = Pick<DocumentInfo, "id" | "name" | "bytes"> & 
 export interface DocumentRepository {
   list(scope: DocumentScope): Promise<(DocumentInfo & { deletionPending?: boolean })[] | null>;
   reserve(scope: DocumentScope, input: DocumentReservation): Promise<
-    (DocumentInfo & { status: DocumentStatus; fingerprint: string | null }) | null
+    (DocumentInfo & { status: DocumentStatus; fingerprint: string | null }) | "importDeleted" | "keyConflict" | null
   >;
   finish(scope: DocumentScope, info: DocumentInfo, pages: PageText[]): Promise<boolean>;
   find(scope: DocumentScope, id: string): Promise<DocumentInfo | null>;
@@ -79,9 +79,11 @@ export function documentActions(repo: DocumentRepository, storage: PdfStorage, e
         expiresAt: Date.now() + extractionTimeout + 60_000,
       });
       if (!reservation) return null;
+      if (typeof reservation === "string") return reservation;
       if (reservation.id !== id) {
         if (reservation.fingerprint !== fingerprint) return "keyConflict" as const;
         if (reservation.status === "ready") return { info: reservation, replayed: true };
+        if (reservation.status === "deleting") return "importDeleted" as const;
         return "importPending" as const;
       }
 

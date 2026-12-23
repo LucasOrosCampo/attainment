@@ -1,9 +1,9 @@
-import type { UnitRepository, UnitScope } from "@attainment/core/units";
+import type { UnitDetails, UnitRepository, UnitScope } from "@attainment/core/units";
 import { and, eq, exists, notExists, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
-import { cards, exams, categories, documents, units } from "./schema/index.ts";
+import { cards, exams, categories, documents, units, unitCreations } from "./schema/index.ts";
 
-const fields = { id: units.id, title: units.title, description: units.description };
+const fields = { id: units.id, title: units.title, description: units.description, revision: units.revision };
 
 export function unitRepository(db: BaseSQLiteDatabase<"async", unknown>): UnitRepository {
   function owned({ ownerId, categoryId }: UnitScope) {
@@ -25,19 +25,32 @@ export function unitRepository(db: BaseSQLiteDatabase<"async", unknown>): UnitRe
       if (!rows.length) return null;
       return { category: rows[0].category, units: rows.flatMap(row => row.unit ? [row.unit] : []) };
     },
-    async insert(scope, details) {
+    async insert(scope, details, key) {
+      const id = key ?? crypto.randomUUID();
+      const fingerprint = key ? await unitFingerprint(details) : null;
       // Append under the same write lock that verifies the parent and its owner.
       const [row] = await db.insert(units).select(sql`
-        SELECT ${crypto.randomUUID()}, ${categories.id}, ${details.title}, ${details.description},
-          (SELECT coalesce(max(position), -1) + 1 FROM units WHERE category_id = ${categories.id})
+        SELECT ${id}, ${categories.id}, ${details.title}, ${details.description},
+          (SELECT coalesce(max(position), -1) + 1 FROM units WHERE category_id = ${categories.id}), 0, ${fingerprint}
         FROM ${categories} WHERE ${owned(scope)}
-      `).returning(fields);
-      return row ?? null;
+          AND NOT EXISTS (SELECT 1 FROM unit_creations WHERE id = ${id})
+      `).onConflictDoNothing({ target: units.id }).returning(fields);
+      if (row) return { unit: row, replayed: false };
+      if (!key) return null;
+      const previous = await db.select({ fingerprint: unitCreations.fingerprint, unit: fields }).from(categories)
+        .leftJoin(unitCreations, and(eq(unitCreations.categoryId, categories.id), eq(unitCreations.id, key)))
+        .leftJoin(units, eq(units.id, unitCreations.id)).where(owned(scope)).get();
+      if (!previous) return null;
+      if (previous.fingerprint !== fingerprint) return "conflict";
+      return previous.unit ? { unit: previous.unit, replayed: true } : "deleted";
     },
-    async update(scope, id, details) {
-      const [row] = await db.update(units).set(details)
-        .where(and(inCategory(scope), eq(units.id, id))).returning(fields);
-      return row ?? null;
+    async update(scope, id, details, revision) {
+      const ownedUnit = and(inCategory(scope), eq(units.id, id));
+      const [row] = await db.update(units).set({ ...details, revision: sql`${units.revision} + 1` })
+        .where(and(ownedUnit, eq(units.revision, revision))).returning(fields);
+      if (row) return { unit: row, conflict: false };
+      const current = await db.select(fields).from(units).where(ownedUnit).get();
+      return current ? { unit: current, conflict: true } : null;
     },
     async remove(scope, id) {
       const ownedUnit = and(inCategory(scope), eq(units.id, id));
@@ -66,7 +79,12 @@ export function unitRepository(db: BaseSQLiteDatabase<"async", unknown>): UnitRe
         const parent = await db.select({ id: categories.id }).from(categories).where(owned(scope)).get();
         return parent ? "conflict" : "missing";
       }
-      return rows.sort((a, b) => a.position - b.position).map(({ id, title, description }) => ({ id, title, description }));
+      return rows.sort((a, b) => a.position - b.position).map(({ position: _position, ...unit }) => unit);
     },
   };
+}
+
+async function unitFingerprint({ title, description }: UnitDetails) {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([title, description])));
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
 }

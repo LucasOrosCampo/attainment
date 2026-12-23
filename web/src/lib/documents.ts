@@ -2,6 +2,7 @@ import {
   documentDto, maxBytes, pageTexts, type DocumentChange, type DocumentDto, type PageText,
 } from "@attainment/contracts/documents";
 import { applyDocumentChange, documentKey, type DocumentLocation } from "./document-cache";
+import { forgetReadingPosition } from "./reading-position";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 export interface DocumentClient {
@@ -25,6 +26,12 @@ const errors: Record<string, string> = {
   busy: "Hay otras importaciones en curso. Inténtalo más tarde.",
 };
 
+export class DeletedDocumentImport extends Error {
+  constructor() {
+    super("El PDF de esta importación ya se eliminó.");
+  }
+}
+
 function path({ categoryId, unitId }: DocumentLocation) {
   return `/api/categories/${encodeURIComponent(categoryId)}/units/${encodeURIComponent(unitId)}/documents`;
 }
@@ -33,6 +40,7 @@ async function request(url: string, options: RequestInit) {
   const response = await fetch(url, options);
   if (response.status === 501) throw new Error("Este host no tiene almacenamiento PDF configurado.");
   if (response.status === 404) throw new Error("La unidad o el documento ya no existe.");
+  if (response.status === 410 && options.method === "POST") throw new DeletedDocumentImport();
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new Error(errors[body?.error] ?? "No se pudo completar la operación.");
@@ -87,7 +95,10 @@ export function useDocumentWrite(client: DocumentClient, location: DocumentLocat
     },
     onSuccess: (created, action) => {
       if (created) return applyDocumentChange(cache, location, { created });
-      if ("id" in action) return applyDocumentChange(cache, location, action);
+      if ("id" in action) {
+        if (!("change" in action)) forgetReadingPosition(action.id);
+        return applyDocumentChange(cache, location, action);
+      }
     },
     onError: () => { void cache.invalidateQueries({ queryKey: key, exact: true }); },
   });

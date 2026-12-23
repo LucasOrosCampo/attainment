@@ -1,5 +1,5 @@
 import { categoryColors, categoryIcons } from "@attainment/core/categories";
-import { index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 export const users = sqliteTable("users", {
   id: text().primaryKey(),
@@ -21,7 +21,15 @@ export const units = sqliteTable("units", {
   title: text().notNull(),
   description: text().notNull().default(""),
   position: integer().notNull(),
+  revision: integer().notNull().default(0),
+  creationFingerprint: text("creation_fingerprint"),
 }, table => [index("units_category_position").on(table.categoryId, table.position)]);
+
+export const unitCreations = sqliteTable("unit_creations", {
+  id: text().primaryKey(),
+  categoryId: text("category_id").notNull().references(() => categories.id, { onDelete: "cascade" }),
+  fingerprint: text().notNull(),
+}, table => [index("unit_creations_category").on(table.categoryId)]);
 
 export const documents = sqliteTable("documents", {
   id: text().primaryKey(),
@@ -40,6 +48,12 @@ export const documents = sqliteTable("documents", {
   index("documents_unit").on(table.unitId),
   unique().on(table.unitId, table.importKey),
 ]);
+
+export const deletedDocumentImports = sqliteTable("deleted_document_imports", {
+  unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "cascade" }),
+  importKey: text("import_key").notNull(),
+  fingerprint: text().notNull(),
+}, table => [primaryKey({ columns: [table.unitId, table.importKey] })]);
 
 // A citation is a snapshot. Removing the PDF does not erase study material.
 export const cards = sqliteTable("cards", {
