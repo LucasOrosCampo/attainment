@@ -55,3 +55,38 @@ test("Anki text marks stable note GUIDs and preserves both rows when fronts coin
     '"' + other.id + '"\t"#Una ""pregunta"" con tabulador"\t"Otra respuesta (Fuente, pág. 1)"',
   ]);
 });
+
+test("retries after partial or total deletion cannot restore cards, even after restart", async ({ onTestFinished }) => {
+  const fixture = await setupStudy([item]);
+  const { call, scope, selection, restart, close } = fixture;
+  onTestFinished(close);
+  const first = { ...item, id: crypto.randomUUID() };
+  const second = { ...item, id: crypto.randomUUID(), front: "¿Qué circula?" };
+  const batch = { documentId: selection.documentId, cards: [first, second] };
+  const remove = (id: string) => call("/cards/" + id, undefined, false, "DELETE");
+
+  expect((await call("/cards", batch)).status).toBe(201);
+  expect((await remove(first.id)).status).toBe(204);
+  const partial = await call("/cards", batch);
+  expect(partial.status).toBe(409);
+  expect(await partial.json()).toEqual({ error: "deleted" });
+  expect(await (await call("/cards")).json()).toMatchObject([{ id: second.id }]);
+  expect((await remove(second.id)).status).toBe(204);
+
+  await restart();
+  const deleted = await call("/cards", batch);
+  expect(deleted.status).toBe(409);
+  expect(await deleted.json()).toEqual({ error: "deleted" });
+  expect((await call("/cards", batch, true)).status).toBe(404);
+  expect((await call("/documents/" + selection.documentId + "/text")).status).toBe(200);
+  // The write also guards against a deletion between checking the request and inserting.
+  await fixture.db.cards.insert(scope, batch.documentId, batch.cards);
+  expect(await (await call("/cards")).json()).toEqual([]);
+
+  const fresh = { ...batch, cards: [{ ...first, id: crypto.randomUUID() }] };
+  expect((await call("/cards", fresh)).status).toBe(201);
+  expect(await (await call("/cards")).json()).toMatchObject([{ id: fresh.cards[0].id }]);
+  expect((await remove(fresh.cards[0].id)).status).toBe(204);
+  expect((await call("/documents/" + selection.documentId, undefined, false, "DELETE")).status).toBe(204);
+  expect((await call("", undefined, false, "DELETE")).status).toBe(204);
+});

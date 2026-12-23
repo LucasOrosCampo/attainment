@@ -10,7 +10,7 @@ export const quote = "El corazón bombea sangre.";
 
 export async function setupStudy(items: unknown[]) {
   const directory = await mkdtemp(join(tmpdir(), "attainment-study-"));
-  const db = await openDatabase(directory);
+  let db = await openDatabase(directory);
   const identity = { provider: "test", subject: "student" };
   const ownerId = await resolveUser(db.users)(identity);
   const category = await db.categories.insert(ownerId, { name: "Salud", icon: "heart", color: "rose" });
@@ -26,12 +26,19 @@ export async function setupStudy(items: unknown[]) {
   const documentId = await addDocument();
   const model = { provider: "ollama" as const, model: "test" };
   const complete = vi.fn(async (): Promise<unknown> => ({ items }));
-  const api = composeApi(db, request => request.headers.has("other") ? { ...identity, subject: "other" } : identity,
+  const connectApi = () => composeApi(db, request => request.headers.has("other") ? { ...identity, subject: "other" } : identity,
     { models: [model], complete });
+  let api = connectApi();
   const base = "/api/categories/" + categoryId + "/units/" + unit!.id;
   return {
     selection: { ...model, first: 1, last: 1, count: items.length, documentId, consent: false },
-    db, scope, complete, addDocument,
+    get db() { return db; },
+    scope, complete, addDocument,
+    async restart() {
+      db.close();
+      db = await openDatabase(directory);
+      api = connectApi();
+    },
     call(path: string, data?: unknown, other = false, method = data ? "POST" : "GET") {
       const headers = new Headers({ "content-type": "application/json" });
       if (other) headers.set("other", "yes");

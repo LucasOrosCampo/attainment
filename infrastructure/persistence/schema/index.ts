@@ -53,3 +53,9 @@ export const cards = sqliteTable("cards", {
   page: integer().notNull(),
   quote: text().notNull(),
 }, table => [index("cards_unit").on(table.unitId)]);
+
+// Keep only consumed IDs after deletion. Removing the unit also removes these records.
+export const deletedCardIds = sqliteTable("deleted_card_ids", {
+  id: text().primaryKey(),
+  unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "cascade" }),
+}, table => [index("deleted_card_ids_unit").on(table.unitId)]);

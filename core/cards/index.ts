@@ -8,6 +8,7 @@ type Batch = { documentId: string; cards: (Draft & { id: string })[] };
 export interface CardRepository {
   list(scope: DocumentScope): Promise<Card[] | null>;
   findByIds(scope: DocumentScope, ids: string[]): Promise<(Card & { documentId: string | null })[]>;
+  hasDeletedIds(scope: DocumentScope, ids: string[]): Promise<boolean>;
   insert(scope: DocumentScope, documentId: string, cards: Batch["cards"]): Promise<void>;
   remove(scope: DocumentScope, id: string): Promise<boolean>;
 }
@@ -26,6 +27,7 @@ export function cardActions(repo: CardRepository, documents: DocumentRepository,
     async save(scope: DocumentScope, { documentId, cards }: Batch) {
       const ids = cards.map(card => card.id);
       async function resolveSaved() {
+        if (await repo.hasDeletedIds(scope, ids)) return "deleted" as const;
         const saved = await repo.findByIds(scope, ids);
         if (!saved.length) return null;
         const byId = new Map(saved.map(card => [card.id, card]));

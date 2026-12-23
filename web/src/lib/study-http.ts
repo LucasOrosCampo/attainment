@@ -9,6 +9,7 @@ const messages: Record<string, string> = {
   timeout: "Se agotó el tiempo de generación. Prueba con menos páginas.",
   busy: "El proveedor está ocupado. Vuelve a intentarlo en unos instantes.",
   consent: "Debes autorizar el envío a OpenAI.",
+  deleted: "Este lote ya se guardó y se eliminaron tarjetas. Descarta la vista previa para empezar otro lote.",
 };
 export function unitUrl({ categoryId, unitId }: DocumentLocation) {
   return "/api/categories/" + encodeURIComponent(categoryId) + "/units/" + encodeURIComponent(unitId);
