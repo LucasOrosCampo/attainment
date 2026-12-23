@@ -43,6 +43,13 @@
       "when": 1797978225100,
       "tag": "0005_study_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797984349929,
+      "tag": "0006_card_document_source",
+      "breakpoints": true
     }
   ]
 }

@@ -1,21 +1,28 @@
+import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Layers } from "lucide-react";
-import { cardDto, draft, saveCards, type Batch } from "@attainment/contracts/cards";
+import { saveCards, type Batch, type StudyCard } from "@attainment/contracts/cards";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { DocumentLocation } from "@/lib/document-cache";
-import { request, unitUrl, useStudyWrite } from "@/lib/study";
+import { cardKey } from "@/lib/cards";
+import { useStudyWrite } from "@/lib/study";
 import { downloadDeck } from "@/lib/anki";
 import { Generator } from "./generator";
 
-const rows = cardDto.array();
+type Write = { batch: Batch } | { remove: string };
 
 export function Cards({ location, title }: { location: DocumentLocation; title: string }) {
-  const url = unitUrl(location) + "/cards";
-  const query = useQuery({ queryKey: [url], queryFn: async ({ signal }) => rows.parse(await request(url, "GET", undefined, signal)) });
+  const client = useRouter().options.context.cards;
+  const key = cardKey(location);
+  const query = useQuery({ queryKey: key, queryFn: ({ signal }) => client.list(location, signal) });
   const cards = query.data ?? [];
-  const write = useStudyWrite(url, data => rows.parse(data));
+  const write = useStudyWrite<StudyCard, Write>(key, async action => {
+    if ("batch" in action) return client.save(location, action.batch);
+    await client.remove(location, action.remove);
+    return action.remove;
+  });
   const [creating, create] = useState(false);
   const [batch, preview] = useState<Batch>();
   const valid = saveCards.safeParse(batch);
@@ -33,7 +40,7 @@ export function Cards({ location, title }: { location: DocumentLocation; title: 
     {query.isError && <Button variant="outline" onClick={() => query.refetch()}>Reintentar carga de tarjetas</Button>}
     {write.error && <p role="alert">{write.error.message}</p>}
     {creating && !batch && <Generator location={location} label="Generar tarjetas" generate={async (selection, signal) => {
-      const result = draft.array().parse(await request(url + "/preview", "POST", selection, signal));
+      const result = await client.preview(location, selection, signal);
       if (!signal.aborted) preview({ documentId: selection.documentId, cards: result.map(card => ({ ...card, id: crypto.randomUUID() })) });
     }} />}
     {batch && <Card className="space-y-4">
@@ -49,9 +56,12 @@ export function Cards({ location, title }: { location: DocumentLocation; title: 
         <Button variant="ghost" onClick={() => preview(batch.cards.length > 1 ?
           { ...batch, cards: batch.cards.filter(c => c.id !== card.id) } : undefined)}>Quitar</Button>
       </fieldset>)}
-      <Button disabled={write.isPending || !valid.success} onClick={() => write.mutate({ data: valid.data }, {
-        onSuccess() { preview(undefined); create(false); },
-      })}>Guardar tarjetas</Button>
+      <Button disabled={write.isPending || !valid.success} onClick={() => {
+        if (!valid.success) return;
+        write.mutate({ batch: valid.data }, {
+          onSuccess() { preview(undefined); create(false); },
+        });
+      }}>Guardar tarjetas</Button>
     </Card>}
     {!!cards.length && <details className="rounded-lg border bg-card p-4">
       <summary className="cursor-pointer font-semibold">Ver tarjetas guardadas</summary>

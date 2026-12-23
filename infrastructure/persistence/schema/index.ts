@@ -46,6 +46,8 @@ export const cards = sqliteTable("cards", {
   id: text().primaryKey(),
   unitId: text("unit_id").notNull().references(() => units.id, { onDelete: "restrict" }),
   document: text().notNull(),
+  // Keep the original ID after deletion. Earlier rows have unknown provenance.
+  documentId: text("document_id"),
   front: text().notNull(),
   back: text().notNull(),
   page: integer().notNull(),

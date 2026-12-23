@@ -11,7 +11,10 @@ function field(value: string) {
 export function ankiText(cards: StudyCard[], title: string) {
   return [
     "#separator:tab", "#html:false", "#notetype:Basic", "#deck:Attainment::" + plain(title),
-    ...cards.map(c => field(c.front) + "\t" + field(c.back + " (" + c.document + ", pág. " + c.page + ")")),
+    "#guid column:1", "#columns:GUID\tFront\tBack",
+    ...cards.map(card => [
+      field(card.id), field(card.front), field(card.back + " (" + card.document + ", pág. " + card.page + ")"),
+    ].join("\t")),
   ].join("\n");
 }
 
