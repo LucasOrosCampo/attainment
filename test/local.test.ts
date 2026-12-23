@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { categoryDto, categoryList } from "@attainment/contracts/categories";
 import { composeApi } from "@attainment/hosts";
+import { configuredAi } from "@attainment/infrastructure/ai";
 import { openDatabase } from "@attainment/infrastructure/sqlite";
 import { localConfig } from "../hosts/local/config.ts";
 import { cloudConfig } from "../hosts/cloud/config.ts";
@@ -17,6 +18,24 @@ test("local defaults, overrides and port validation", () => {
   });
   expect(localConfig({ PORT: "3100", DATA_DIR: "data" })).toMatchObject({ port: 3100, directory: "data" });
   expect(() => localConfig({ PORT: "65536" })).toThrow();
+});
+
+test("the local AI catalog requires authentication and exposes only provider and model", async ({ onTestFinished }) => {
+  const directory = await mkdtemp(join(tmpdir(), "attainment-ai-"));
+  const db = await openDatabase(directory);
+  onTestFinished(async () => {
+    db.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const ai = configuredAi({ OLLAMA_MODELS: "local", OPENAI_MODELS: "gpt-4o-mini", OPENAI_API_KEY: "private" });
+  const api = composeApi(db, localConfig({}).identify, ai);
+  const host = "127.0.0.1:3000";
+  const url = "http://" + host + "/api/ai";
+  expect((await api.request(url, { headers: { host, origin: "https://other.test" } })).status).toBe(401);
+  const response = await api.request(url, { headers: { host } });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(await response.json()).toEqual([{ provider: "ollama", model: "local" }, { provider: "openai", model: "gpt-4o-mini" }]);
 });
 
 test("cloud requires storage, audience and HTTPS endpoints", () => {

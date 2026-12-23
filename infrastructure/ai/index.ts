@@ -46,19 +46,19 @@ function configuredModels(env: Record<string, string | undefined>) {
 export function configuredAi(env: Record<string, string | undefined>, send = fetch, timeout = 120_000): AiProvider {
   const key = env.OPENAI_API_KEY?.trim();
   const models = configuredModels(env);
-  let active = 0;
   return {
     models,
     async complete({ provider, model }, prompt, cancellation) {
+      if (cancellation.aborted) throw new GenerationError("cancelled");
       if (!models.some(m => m.provider === provider && m.model === model)) throw new GenerationError("model");
-      if (active >= 2) throw new GenerationError("busy");
-      active++;
-      const signal = AbortSignal.any([cancellation, AbortSignal.timeout(timeout)]);
+      const deadline = AbortSignal.timeout(timeout);
+      const signal = AbortSignal.any([cancellation, deadline]);
       try {
         signal.throwIfAborted();
         const local = provider === "ollama";
         if (local) {
           const tags = await boundedJson(await send(ollama + "tags", { signal, redirect: "error" }), 1024 * 1024);
+          signal.throwIfAborted();
           const installed = tags?.models?.some((m: { name: string; remote_host?: string; remote_model?: string }) =>
             (m.name === model || m.name === model + ":latest") && !m.remote_host && !m.remote_model);
           if (!installed) throw new GenerationError("model");
@@ -76,6 +76,7 @@ export function configuredAi(env: Record<string, string | undefined>, send = fet
           method: "POST", headers, body, signal, redirect: "error",
         });
         const data = await boundedJson(response, 128 * 1024);
+        signal.throwIfAborted();
         const choice = data?.choices?.[0];
         const content = local ? data?.message?.content : choice?.message?.content;
         if (typeof content !== "string" || (local ? !data.done || data.done_reason === "length"
@@ -83,11 +84,11 @@ export function configuredAi(env: Record<string, string | undefined>, send = fet
         try { return JSON.parse(content) as unknown; }
         catch { throw new GenerationError("output"); }
       } catch (error) {
-        if (signal.aborted) throw new GenerationError("timeout");
+        if (signal.aborted) {
+          throw new GenerationError(deadline.aborted && signal.reason === deadline.reason ? "timeout" : "cancelled");
+        }
         if (error instanceof GenerationError) throw error;
         throw new GenerationError("provider");
-      } finally {
-        active--;
       }
     },
   };

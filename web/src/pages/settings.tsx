@@ -35,7 +35,7 @@ export function Settings() {
       </label>
       <section className="space-y-3 border-t pt-6">
         <h2 className="text-lg font-semibold">Inteligencia artificial</h2>
-        <ModelSelect state={models} persist />
+        <ModelSelect state={models} />
         <p className="text-sm text-muted-foreground">Preferencia de este navegador. Ollama necesita el modelo instalado en el servidor. OpenAI requiere autorización en cada generación y puede generar costes.</p>
       </section>
     </Card>

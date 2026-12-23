@@ -130,6 +130,12 @@ test("Sites requires the platform identity and isolates D1 rows", async () => {
       await db.batch(sql.split("--> statement-breakpoint").map(statement => db.prepare(statement.trim())));
     }
     const identity = { "oai-authenticated-user-id": "concurrent" };
+    const catalogUrl = new URL("/api/ai", url);
+    expect((await worker.dispatchFetch(catalogUrl.toString())).status).toBe(401);
+    const catalog = await worker.dispatchFetch(catalogUrl.toString(), { headers: identity });
+    expect(catalog.status).toBe(200);
+    expect(catalog.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await catalog.json()).toEqual([]);
     const responses = await Promise.all([1, 2, 3].map(() =>
       worker.dispatchFetch(url, options(identity, "Shared"))));
     expect(responses.map(r => r.status).sort()).toEqual([201, 409, 409]);
