@@ -4,16 +4,17 @@ import { applyDocumentChange, documentKey } from "../web/src/lib/document-cache.
 
 const location = { categoryId: "a", unitId: "b" };
 const queryKey = documentKey(location);
-const doc = { id: "c", name: "Apuntes", bytes: 42, pageCount: 3, ocrPages: 1, lastPage: 1 };
+const doc = { id: "c", name: "Apuntes", bytes: 42, pageCount: 3, ocrPages: 1, lastPage: 1, readingRevision: 0 };
 
 test("late upload, page and rename responses preserve independent changes", async () => {
   const cache = new QueryClient();
-  cache.setQueryData(queryKey, [{ ...doc, lastPage: 2 }]);
+  cache.setQueryData(queryKey, [{ ...doc, lastPage: 2, readingRevision: 1 }]);
   await applyDocumentChange(cache, location, { created: doc });
-  expect(cache.getQueryData(queryKey)).toEqual([{ ...doc, lastPage: 2 }]);
+  expect(cache.getQueryData(queryKey)).toEqual([{ ...doc, lastPage: 2, readingRevision: 1 }]);
   await applyDocumentChange(cache, location, { id: doc.id, change: { name: "Atlas" } });
-  await applyDocumentChange(cache, location, { id: doc.id, change: { lastPage: 3 } });
-  expect(cache.getQueryData(queryKey)).toEqual([{ ...doc, name: "Atlas", lastPage: 3 }]);
+  await applyDocumentChange(cache, location, { id: doc.id, change: { lastPage: 3, readingRevision: 2 } });
+  await applyDocumentChange(cache, location, { id: doc.id, change: { lastPage: 2, readingRevision: 1 } });
+  expect(cache.getQueryData(queryKey)).toEqual([{ ...doc, name: "Atlas", lastPage: 3, readingRevision: 2 }]);
   cache.clear();
 });
 
@@ -46,14 +47,14 @@ test("a position update replaces the canceled read and retrieves concurrent meta
       if (++reads === 1) return new Promise((_, reject) => {
         signal.addEventListener("abort", () => reject(signal.reason), { once: true });
       });
-      return [{ ...doc, name: "Renamed elsewhere", lastPage: 2 }];
+      return [{ ...doc, name: "Renamed elsewhere", lastPage: 2, readingRevision: 1 }];
     },
   });
   const unsubscribe = observer.subscribe(() => {});
   try {
-    await applyDocumentChange(cache, location, { id: doc.id, change: { lastPage: 2 } });
+    await applyDocumentChange(cache, location, { id: doc.id, change: { lastPage: 2, readingRevision: 1 } });
     await expect.poll(() => cache.getQueryData(queryKey)).toEqual([
-      { ...doc, name: "Renamed elsewhere", lastPage: 2 },
+      { ...doc, name: "Renamed elsewhere", lastPage: 2, readingRevision: 1 },
     ]);
     expect(reads).toBe(2);
   } finally {

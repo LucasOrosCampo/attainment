@@ -8,6 +8,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { applyUnitChange, unitKey, unitMutation } from "@/lib/unit-cache";
+import { forgetUnitCreation, pendingUnitCreation, rememberUnitCreation } from "@/lib/unit-creation";
 import { DeletedUnitCreation, MissingUnit, NonEmptyUnit, UnitCreationConflict, UnitEditConflict, type UnitClient } from "@/lib/units";
 
 export type UnitAction = { kind: "create" } | { kind: "edit" | "delete"; unit: UnitDto };
@@ -25,14 +26,14 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
   const deleting = action.kind === "delete";
   const current = action.kind === "create" ? undefined : action.unit;
   const [baseline, setBaseline] = useState(current);
-  const creation = useRef<{ key: string; details: UnitRequest }>(null);
+  const [creation, setCreation] = useState(() => action.kind === "create" ? pendingUnitCreation(categoryId) : undefined);
   const title = deleting ? "Eliminar unidad" : current ? "Editar unidad" : "Nueva unidad";
   const { register, handleSubmit, getValues, reset, formState: { errors } } = useForm<UnitRequest>({
-    defaultValues: { title: current?.title ?? "", description: current?.description ?? "" },
+    defaultValues: { title: current?.title ?? creation?.details.title ?? "", description: current?.description ?? creation?.details.description ?? "" },
   });
   const { mutate, isPending, error, reset: resetMutation } = useMutation({
     ...unitMutation(categoryId),
-    mutationFn: async (details: UnitRequest) => {
+    mutationFn: async ({ details, key }: { details: UnitRequest; key?: string }) => {
       if (action.kind === "delete") {
         await client.remove(categoryId, action.unit.id);
         return { deletedId: action.unit.id };
@@ -40,22 +41,42 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
       if (action.kind === "edit") {
         return { saved: await client.update(categoryId, action.unit.id, details, baseline!.revision) };
       }
-      const { key, details: original } = creation.current ??= { key: crypto.randomUUID(), details };
-      return { saved: await client.create(categoryId, original, key) };
+      return { saved: await client.create(categoryId, details, key!) };
     },
     onSuccess: change => applyUnitChange(queryClient, categoryId, change),
-    onError(error) {
+    onError(error, { key }) {
       if (error instanceof UnitEditConflict) void applyUnitChange(queryClient, categoryId, { saved: error.current });
-      else if (creation.current || error instanceof MissingUnit) {
+      else if (key || error instanceof MissingUnit) {
         void queryClient.invalidateQueries({ queryKey: unitKey(categoryId) });
+      }
+    },
+    onSettled(_result, error, { key }) {
+      if (key && (!error || error instanceof MissingUnit || error instanceof UnitCreationConflict || error instanceof DeletedUnitCreation)) {
+        forgetUnitCreation(categoryId, key);
       }
     },
   });
   const conflict = error instanceof UnitEditConflict ? error.current : undefined;
   const blocked = error instanceof MissingUnit || error instanceof NonEmptyUnit ||
     error instanceof UnitCreationConflict || error instanceof DeletedUnitCreation;
-  const retryCreation = !!(error && creation.current && !blocked);
-  const save = (details: UnitRequest) => mutate(details, { onSuccess: () => onClose(true) });
+  const retryCreation = !!creation && !blocked;
+  const closeAfterSaving = { onSuccess: () => onClose(true) };
+
+  function save(details: UnitRequest) {
+    if (action.kind !== "create") {
+      mutate({ details }, closeAfterSaving);
+      return;
+    }
+    const pending = pendingUnitCreation(categoryId);
+    if (pending) {
+      setCreation(pending);
+      reset(pending.details);
+      return;
+    }
+    const snapshot = rememberUnitCreation(categoryId, details);
+    setCreation(snapshot);
+    mutate(snapshot, closeAfterSaving);
+  }
 
   function reviewCurrentVersion(latest: UnitDto) {
     const values = getValues();
@@ -70,7 +91,8 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
   useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
-    element.querySelector<HTMLElement>(deleting ? "[data-cancel]" : "input")?.focus();
+    const input = deleting ? "[data-cancel]" : "input:not(:disabled)";
+    (element.querySelector<HTMLElement>(input) ?? element.querySelector<HTMLElement>("[data-submit]"))?.focus();
     return () => element.close();
   }, [deleting]);
 
@@ -81,7 +103,7 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
       <form className="space-y-5 p-5 sm:p-7" onSubmit={event => {
         event.preventDefault();
         if (isPending || blocked || conflict) return;
-        if (retryCreation) save(creation.current!.details);
+        if (creation) mutate(creation, closeAfterSaving);
         else void handleSubmit(save)(event);
       }}>
         <div className="flex items-center justify-between gap-2">
@@ -129,9 +151,12 @@ export function UnitDialog({ action, client, categoryId, onClose }: Props) {
             : retryCreation ? "No se pudo confirmar la creación. Puedes reintentar con los mismos datos."
             : "No se pudo guardar el cambio. Vuelve a intentarlo."}
         </p>}
+        {retryCreation && !isPending && !error && <p role="status" className="text-sm text-muted-foreground">
+          Hay una creación pendiente. Puedes recuperar la unidad reintentando con los mismos datos.
+        </p>}
         <div className="flex flex-wrap justify-end gap-2 border-t pt-5">
           <Button data-cancel type="button" variant="ghost" disabled={isPending} onClick={() => onClose(false)}>Cancelar</Button>
-          <Button type="submit" variant={deleting ? "danger" : "default"} disabled={isPending || blocked || !!conflict}>
+          <Button data-submit type="submit" variant={deleting ? "danger" : "default"} disabled={isPending || blocked || !!conflict}>
             {deleting && <Trash2 />}
             {isPending ? "Procesando…" : deleting ? "Eliminar" : current ? "Guardar cambios" : retryCreation ? "Reintentar creación" : "Crear unidad"}
           </Button>

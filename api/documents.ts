@@ -65,6 +65,7 @@ export function documentRoutes(actions?: ReturnType<typeof documentActions>) {
     const result = await actions.update(c.get("scope"), c.req.param("id"), c.req.valid("json"));
     if (result === "missing") return c.json(missing, 404);
     if (result === "invalid") return c.json({ error: "Invalid page" }, 400);
+    if (typeof result === "object") return c.json(result, 409);
     return c.body(null, 204);
   });
 

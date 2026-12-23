@@ -69,13 +69,18 @@ test("a real mixed PDF keeps the original, OCR, reading position and owner acros
   const patch = (data: unknown) => api().request(url, {
     method: "PATCH", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(data),
   });
-  for (const invalid of [{ lastPage: 3 }, { lastPage: 0 }, { name: "../pdf" }, { name: "ok", ownerId: "x" }]) {
+  for (const invalid of [{ lastPage: 3, readingRevision: 0 }, { lastPage: 0, readingRevision: 0 }, { lastPage: 2 },
+    { name: "../pdf" }, { name: "ok", ownerId: "x" }]) {
     expect((await patch(invalid)).status).toBe(400);
   }
-  const changes = await Promise.all([patch({ name: "Circulación" }), patch({ lastPage: 2 })]);
+  const changes = await Promise.all([patch({ name: "Circulación" }), patch({ lastPage: 2, readingRevision: 0 })]);
   expect(changes.map(r => r.status)).toEqual([204, 204]);
   await restart();
-  expect(await (await api().request(path, { headers })).json()).toEqual([{ ...doc, name: "Circulación", lastPage: 2 }]);
+  expect(await (await api().request(path, { headers })).json()).toEqual([{ ...doc, name: "Circulación", lastPage: 2, readingRevision: 1 }]);
+  expect((await patch({ lastPage: 2, readingRevision: 1 })).status).toBe(204);
+  const stale = await patch({ lastPage: 1, readingRevision: 1 });
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toEqual({ lastPage: 2, readingRevision: 2 });
   expect(await (await api().request(url + "/text", { headers })).json()).toEqual(pages);
   const download = await api().request(url + "/file", { headers });
   expect(download.headers.get("content-disposition")).toContain("Circulaci%C3%B3n.pdf");

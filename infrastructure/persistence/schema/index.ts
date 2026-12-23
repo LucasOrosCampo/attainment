@@ -44,6 +44,7 @@ export const documents = sqliteTable("documents", {
   fingerprint: text(),
   expiresAt: integer("expires_at"),
   pages: text({ mode: "json" }).$type<import("@attainment/core/documents").PageText[]>().notNull(),
+  readingRevision: integer("reading_revision").notNull().default(0),
 }, table => [
   index("documents_unit").on(table.unitId),
   unique().on(table.unitId, table.importKey),

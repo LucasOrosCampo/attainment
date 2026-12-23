@@ -5,7 +5,7 @@ import { categories, deletedDocumentImports, documents, units } from "./schema/i
 
 const fields = {
   id: documents.id, name: documents.name, bytes: documents.bytes, pageCount: documents.pageCount,
-  ocrPages: documents.ocrPages, lastPage: documents.lastPage,
+  ocrPages: documents.ocrPages, lastPage: documents.lastPage, readingRevision: documents.readingRevision,
 };
 
 export function documentRepository(db: BaseSQLiteDatabase<"async", unknown>): DocumentRepository {
@@ -38,7 +38,7 @@ export function documentRepository(db: BaseSQLiteDatabase<"async", unknown>): Do
       const reservation = { ...fields, status: documents.status, fingerprint: documents.fingerprint };
       const [created] = await db.insert(documents).select(sql`
         SELECT ${id}, ${scope.unitId}, ${name}, ${bytes}, 0, 0, 1, 'importing',
-          ${importKey}, ${fingerprint}, ${expiresAt}, '[]'
+          ${importKey}, ${fingerprint}, ${expiresAt}, '[]', 0
         WHERE ${exists(parent(scope))}
           AND NOT EXISTS (SELECT 1 FROM deleted_document_imports WHERE unit_id = ${scope.unitId} AND import_key = ${importKey})
       `).onConflictDoNothing({ target: [documents.unitId, documents.importKey] }).returning(reservation);
@@ -66,7 +66,14 @@ export function documentRepository(db: BaseSQLiteDatabase<"async", unknown>): Do
       return row?.pages ?? null;
     },
     async update(scope, id, change) {
-      const rows = await db.update(documents).set(change).where(and(owned(scope, id), ready)).returning({ id: documents.id });
+      const target = and(owned(scope, id), ready);
+      if ("name" in change) {
+        const rows = await db.update(documents).set(change).where(target).returning({ id: documents.id });
+        return rows.length === 1;
+      }
+      const rows = await db.update(documents).set({
+        lastPage: change.lastPage, readingRevision: sql`${documents.readingRevision} + 1`,
+      }).where(and(target, eq(documents.readingRevision, change.readingRevision))).returning({ id: documents.id });
       return rows.length === 1;
     },
     async beginDelete(scope, id) {

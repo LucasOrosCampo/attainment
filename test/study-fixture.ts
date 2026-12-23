@@ -19,7 +19,7 @@ export async function setupStudy(items: unknown[]) {
   if (!created || typeof created === "string") throw new Error("Could not create fixture unit");
   const scope = { ownerId, categoryId, unitId: created.unit.id };
   async function addDocument() {
-    const info = { id: crypto.randomUUID(), name: "Apuntes", bytes: 42, pageCount: 1, lastPage: 1, ocrPages: 1 };
+    const info = { id: crypto.randomUUID(), name: "Apuntes", bytes: 42, pageCount: 1, lastPage: 1, ocrPages: 1, readingRevision: 0 };
     await db.documents.reserve(scope, { ...info, importKey: null, fingerprint: null, expiresAt: Date.now() + 1000 });
     await db.documents.finish(scope, info, [{ source: "ocr", text: quote }]);
     return info.id;

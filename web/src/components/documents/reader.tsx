@@ -96,12 +96,10 @@ export default function Reader({ location, doc, onClose }: {
     return pending && pending <= doc.pageCount ? pending : doc.lastPage;
   });
   useEffect(() => {
-    resumeReadingPosition(cache, location, doc.id, doc.lastPage, doc.pageCount,
-      lastPage => client.update(location, doc.id, { lastPage }));
-  }, [cache, client, location.categoryId, location.unitId, doc.id, doc.lastPage, doc.pageCount]);
+    resumeReadingPosition(cache, location, doc, position => client.writeReadingPosition(location, doc.id, position));
+  }, [cache, client, location.categoryId, location.unitId, doc]);
   function save(page: number) {
-    saveReadingPosition(cache, location, doc.id, page, lastPage =>
-      client.update(location, doc.id, { lastPage }));
+    saveReadingPosition(cache, location, doc, page, position => client.writeReadingPosition(location, doc.id, position));
   }
   const [zoom, setZoom] = useState(100);
   const extraction = useRef<HTMLParagraphElement>(null);

@@ -57,7 +57,7 @@ Las [rutas de documentos](documents.ts) usan el prefijo `/api/categories/:catego
 | `POST ?name=Apuntes&ocr=auto` | Envía los bytes originales con `Content-Type: application/pdf`. Devuelve 201 con los metadatos tras extraer el texto. Usa `ocr=all` para reconocer todas las páginas. |
 | `GET /:id/file` | 200 con el original descargable |
 | `GET /:id/text` | 200 con una lista ordenada de páginas, cada una con `source` (`pdf` u `ocr`) y `text` |
-| `PATCH /:id` | 204 al enviar `{"name":"Anatomía"}` o `{"lastPage":2}`. La numeración empieza en 1. |
+| `PATCH /:id` | 204 al enviar `{"name":"Anatomía"}` o `{"lastPage":2,"readingRevision":0}`. Una revisión de lectura obsoleta devuelve 409 con `lastPage` y `readingRevision` actuales. |
 | `DELETE /:id` | 204 tras eliminar el documento. Si el disco impide borrarlo, devuelve 503 y la lista muestra `deletionPending: true`. |
 
 La API acepta un PDF por petición. Los nombres admiten de 1 a 180 caracteres sin barras ni caracteres de control. Una entrada incorrecta devuelve 400, un exceso de tamaño devuelve 413 y un tipo de archivo incorrecto devuelve 415. Un PDF dañado o protegido por contraseña, o un error de extracción, devuelve 422. Si el host está ocupado, devuelve 503.
