@@ -98,3 +98,9 @@ En la unidad, abre **Crear con IA**, elige documento, modelo, páginas y cantida
 La sección Tarjetas reúne los mazos de tus unidades. También puedes crear tarjetas a mano sin IA. **Repasar ahora** abre las pendientes y las nuevas. Muestra la respuesta con Espacio, luego valora el recuerdo con 1 (Otra vez), 2 (Difícil), 3 (Bien) o 4 (Fácil). El servidor usa FSRS sin variación aleatoria para calcular el próximo repaso y guarda cada valoración al momento. Cada sesión recoge las tarjetas disponibles al empezar. Las que vuelvan a vencer estarán en la siguiente sesión. Puedes deshacer la última valoración durante la sesión. La práctica libre mantiene las fechas.
 
 Las tarjetas suspendidas conservan el progreso. Reiniciarlo devuelve la tarjeta al estado de nueva. Los cambios de contenido conservan el historial de programación. El repaso es independiente de Anki de escritorio y no sincroniza con AnkiWeb.
+
+### Exámenes QCM
+
+En **Nuevo examen** selecciona un documento de la unidad y las páginas de origen. Se guardará un cuestionario con cuatro opciones por pregunta y una sola respuesta correcta. El servidor comprueba que la cita de cada pregunta figure en la página, pero la IA puede interpretar mal el texto. Contrasta las explicaciones con el PDF.
+
+Cada acierto suma un punto y los fallos no restan. Completa todas las preguntas para enviar el intento. Solo se guardan los intentos entregados. En **Historial de intentos** puedes revisar la corrección, la explicación y la cita. Eliminar el examen borra también su historial.

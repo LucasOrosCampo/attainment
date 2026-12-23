@@ -1,6 +1,9 @@
+import { indexDto } from "@attainment/contracts/exams";
 import { deckDto } from "@attainment/contracts/cards";
 import { cardRoutes } from "./cards.ts";
 import type { cardActions } from "@attainment/core/cards";
+import { examRoutes } from "./exams.ts";
+import type { examActions } from "@attainment/core/exams";
 import { documentRoutes } from "./documents.ts";
 import type { documentActions } from "@attainment/core/documents";
 import { unitRoutes } from "./units.ts";
@@ -17,6 +20,7 @@ interface Dependencies {
   ai?: AiProvider;
   resolveCurrentUser(request: Request): Promise<string | null>;
   cards?: ReturnType<typeof cardActions>;
+  exams?: ReturnType<typeof examActions>;
   documents?: ReturnType<typeof documentActions>;
   units: ReturnType<typeof unitActions>;
   createCategory: ReturnType<typeof createCategory>;
@@ -73,5 +77,7 @@ export function createApi(deps: Dependencies) {
   app.route("/api/categories/:categoryId/units/:unitId/documents", documentRoutes(deps.documents));
   app.get("/api/cards", async c => c.json(deckDto.array().parse(await deps.cards?.decks(c.get("ownerId")) ?? [])));
   if (deps.cards) app.route("/api/categories/:categoryId/units/:unitId/cards", cardRoutes(deps.cards));
+  app.get("/api/exams", async c => c.json(indexDto.array().parse(await deps.exams?.index(c.get("ownerId")) ?? [])));
+  if (deps.exams) app.route("/api/categories/:categoryId/units/:unitId/exams", examRoutes(deps.exams));
   return app;
 }

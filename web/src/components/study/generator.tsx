@@ -23,15 +23,17 @@ export function Generator({ location, label, generate }: Props) {
   const [id, select] = useState("");
   const doc = available.find(d => d.id === id) ?? available[0];
   const models = useModels();
-  const form = useRef<HTMLFormElement>(null);
+  const [consent, authorize] = useState("");
   const controller = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const permission = JSON.stringify([doc?.id, models.selected?.provider, models.selected?.model]);
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => authorize(""), [permission]);
   if (!doc) return <p className="text-sm text-muted-foreground">Necesitas un PDF disponible en esta unidad.</p>;
 
   return <Card className="space-y-4">
-    <fieldset disabled={pending} className="min-w-0"><ModelSelect state={models} /></fieldset>
+    <fieldset disabled={pending} className="min-w-0"><ModelSelect state={models} onChange={() => authorize("")} /></fieldset>
     <form className="space-y-4" onSubmit={async event => {
       event.preventDefault();
       if (controller.current || !models.selected) return;
@@ -48,25 +50,24 @@ export function Generator({ location, label, generate }: Props) {
       } finally {
         controller.current = null;
         setPending(false);
-        const box = form.current?.querySelector<HTMLInputElement>("[name=consent]");
-        if (box) box.checked = false;
+        authorize("");
       }
-    }} ref={form}>
+    }}>
       <fieldset disabled={pending} className="min-w-0 space-y-3 text-sm font-medium">
         <label className="block">Documento
           <select className="mt-1 block w-full rounded-md border border-input bg-card p-2" value={doc.id}
-            onChange={event => select(event.target.value)}>
+            onChange={event => { authorize(""); select(event.target.value); }}>
             {available.map(d => <option key={d.id} value={d.id}>{d.name} · {d.pageCount} pág.</option>)}
           </select>
         </label>
-        <div className="grid gap-3 sm:grid-cols-3" key={doc.id}>
+        <div className="grid gap-3 sm:grid-cols-3" key={doc.id} onChange={() => authorize("")}>
           <label>Desde la página<Input name="first" type="number" defaultValue={1} min={1} max={doc.pageCount} required /></label>
           <label>Hasta la página<Input name="last" type="number" defaultValue={Math.min(doc.pageCount, 3)} min={1} max={doc.pageCount} required /></label>
           <label>Cantidad (1–8)<Input name="count" type="number" defaultValue={3} min={1} max={8} required /></label>
         </div>
         <p className="font-normal text-muted-foreground">Máximo 12 000 caracteres por generación. La IA puede cometer errores.</p>
         {models.selected?.provider === "openai" && <label key={doc.id + models.selected.model} className="flex items-start gap-2">
-          <input type="checkbox" name="consent" required className="mt-1" />
+          <input type="checkbox" name="consent" checked={consent === permission} onChange={event => authorize(event.target.checked ? permission : "")} required className="mt-1" />
           Autorizo enviar el texto de estas páginas a OpenAI. Puede tener coste.
         </label>}
         <Button type="submit" disabled={!models.selected || models.query.isError}><Sparkles /> {pending ? "Generando…" : label}</Button>

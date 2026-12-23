@@ -3,11 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { unitDto } from "@attainment/contracts/units";
 import { categoryDto } from "@attainment/contracts/categories";
 import { composeApi } from "@attainment/hosts";
 import { cloudIdentity } from "@attainment/infrastructure/oidc";
+import { d1Repositories } from "@attainment/infrastructure/d1";
+import { sitesIdentity } from "@attainment/infrastructure/sites";
 import { openDatabase } from "@attainment/infrastructure/sqlite";
 
 const url = "https://example.test/api/categories";
@@ -50,6 +52,18 @@ async function checkMutations(
   expect((await units("PUT", second, "/" + a.id, { title: "X" })).status).toBe(404);
   expect((await units("DELETE", second, "/" + a.id)).status).toBe(404);
   const c = unitDto.parse(await (await units("POST", first, "", { title: "C" })).json());
+  // Studying existing material and creating cards manually need no provider, including on D1.
+  const cards = "/" + a.id + "/cards";
+  const exams = "/" + a.id + "/exams";
+  const card = { id: crypto.randomUUID(), front: "Pregunta", back: "Respuesta" };
+  expect((await units("POST", second, cards + "/manual", card)).status).toBe(404);
+  expect((await units("POST", first, cards + "/manual", card)).status).toBe(201);
+  expect((await units("DELETE", first, "/" + a.id)).status).toBe(409);
+  expect((await units("POST", first, cards + "/" + card.id, { action: "grade", version: 0, grade: 4 })).status).toBe(200);
+  expect(await (await units("GET", first, cards)).json()).toMatchObject([{ ...card, version: 1, reviews: 1 }]);
+  expect((await units("DELETE", first, cards + "/" + card.id)).status).toBe(204);
+  expect(await (await units("GET", first, exams)).json()).toEqual([]);
+  expect((await units("GET", second, exams)).status).toBe(404);
   const expectedIds = [a.id, b.id, c.id];
   const order = { expectedIds, ids: [b.id, a.id, c.id] };
   expect((await units("PUT", second, "/order", order)).status).toBe(404);
@@ -176,6 +190,37 @@ test("Sites requires the platform identity and isolates D1 rows", async () => {
     expect(deleted.status).toBe(409);
     expect(await deleted.json()).toEqual({ error: "deleted" });
     expect(await (await worker.dispatchFetch(cardsUrl, { headers: identity })).json()).toMatchObject([{ id: card.id }]);
+
+    // Use the real D1 repositories and routes with a deterministic provider.
+    const model = { provider: "ollama" as const, model: "test" };
+    const complete = vi.fn(async () => ({
+      items: [{ question: "¿Qué bombea el corazón?", options: ["Agua", "Sangre", "Aire", "Oxígeno"],
+        correct: 1, explanation: "Bombea sangre.", page: 1, quote }],
+    }));
+    const api = composeApi(d1Repositories(db), sitesIdentity, { models: [model], complete });
+    const examsUrl = unitsUrl + "/" + unit.id + "/exams";
+    const examId = crypto.randomUUID();
+    const creation = { id: examId, selection: { ...model, consent: false, documentId, first: 1, last: 1, count: 1 } };
+    const attempt = { id: crypto.randomUUID(), answers: [1] };
+    const attemptsUrl = examsUrl + "/" + examId + "/attempts";
+    const resultUrl = attemptsUrl + "/" + attempt.id;
+    const create = () => api.request(examsUrl, { ...options(identity, ""), body: JSON.stringify(creation) });
+    const generated = await create();
+    expect(generated.status).toBe(201);
+    expect(JSON.stringify(await generated.json())).not.toMatch(/correct|explanation|quote/);
+    const submitted = await api.request(attemptsUrl, { ...options(identity, ""), body: JSON.stringify(attempt) });
+    expect(submitted.status).toBe(201);
+    expect(await submitted.json()).toMatchObject({ ...attempt, score: 1 });
+    expect(await (await api.request(resultUrl, { headers: identity })).json()).toMatchObject({ ...attempt, score: 1 });
+    expect((await api.request(resultUrl, { headers: { "oai-authenticated-user-id": "b" } })).status).toBe(404);
+    expect((await api.request(examsUrl + "/" + examId, { method: "DELETE", headers: identity })).status).toBe(204);
+    expect((await api.request(resultUrl, { headers: identity })).status).toBe(404);
+    expect(await db.prepare("SELECT count(*) AS n FROM exam_attempts WHERE exam_id = ?").bind(examId).first("n")).toBe(0);
+    const retired = await create();
+    expect(retired.status).toBe(409);
+    expect(await retired.json()).toEqual({ error: "examDeleted" });
+    expect(complete).toHaveBeenCalledTimes(1);
+
     await db.prepare("DELETE FROM documents WHERE id = ?").bind(documentId).run();
     const replay = await save();
     expect(replay.status).toBe(201);

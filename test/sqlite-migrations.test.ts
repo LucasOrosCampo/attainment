@@ -79,3 +79,23 @@ test("upgrading the earlier FSRS branch applies the missing document migrations 
   await db.run("DELETE FROM cards WHERE id = 'card'");
   expect(await db.all("SELECT id, unit_id FROM deleted_card_ids")).toEqual([{ id: "card", unit_id: "unit" }]);
 });
+
+test("upgrading an existing exam preserves its result and records its creation ID", async ({ onTestFinished }) => {
+  const db = drizzle(":memory:");
+  onTestFinished(() => db.$client.close());
+  await seed(db);
+  const migrations = readMigrationFiles({ migrationsFolder: "infrastructure/persistence/migrations" });
+  const review = migrations.find(migration => migration.folderMillis === 1797978477606)!;
+  const exams = migrations.find(migration => migration.folderMillis === 1797978791766)!;
+  await migrate(db, [...migrations.slice(0, 6), review, exams]);
+  await db.run("INSERT INTO units (id, category_id, title, position) VALUES ('unit', 'c1', 'Corazón', 0)");
+  await db.run(`INSERT INTO exams (id, unit_id, document, created, items, selection)
+    VALUES ('exam', 'unit', 'Apuntes', 1, '[]', '{}')`);
+  await db.run(`INSERT INTO exam_attempts (id, exam_id, submitted, score, answers)
+    VALUES ('attempt', 'exam', 2, 1, '[1]')`);
+  await migrate(db, migrations);
+  expect(await db.all("SELECT id, score FROM exam_attempts")).toEqual([{ id: "attempt", score: 1 }]);
+  await db.run("DELETE FROM exams WHERE id = 'exam'");
+  expect(await db.all("SELECT id, unit_id FROM exam_creations")).toEqual([{ id: "exam", unit_id: "unit" }]);
+  expect(await db.all("SELECT id FROM exam_attempts")).toEqual([]);
+});

@@ -1,4 +1,4 @@
-import type { DocumentLocation } from "./document-cache";
+import type { DocumentLocation } from "./document-cache.ts";
 
 const messages: Record<string, string> = {
   selection: "Elige páginas con texto y reduce el intervalo a menos de 12 000 caracteres.",
@@ -10,6 +10,7 @@ const messages: Record<string, string> = {
   busy: "El proveedor está ocupado. Vuelve a intentarlo en unos instantes.",
   consent: "Debes autorizar el envío a OpenAI.",
   deleted: "Este lote ya se guardó y se eliminaron tarjetas. Descarta la vista previa para empezar otro lote.",
+  examDeleted: "Este examen ya se eliminó. Cierra el generador y ábrelo de nuevo para crear otro.",
 };
 export function unitUrl({ categoryId, unitId }: DocumentLocation) {
   return "/api/categories/" + encodeURIComponent(categoryId) + "/units/" + encodeURIComponent(unitId);
@@ -31,8 +32,9 @@ export async function request(url: string, method = "GET", data?: unknown, signa
     throw new Error("Comprueba tu conexión e inténtalo de nuevo.");
   });
   if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    const message = messages[body?.error] ?? (response.status === 409
+    const body: unknown = await response.json().catch(() => null);
+    const code = body && typeof body === "object" && "error" in body && typeof body.error === "string" ? body.error : "";
+    const message = Object.hasOwn(messages, code) ? messages[code] : (response.status === 409
       ? "El contenido ha cambiado. Actualiza la página." : "No se pudo completar la operación. Vuelve a intentarlo.");
     throw new StudyRequestError(message, response.status);
   }

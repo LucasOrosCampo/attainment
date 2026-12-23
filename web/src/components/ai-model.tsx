@@ -17,7 +17,7 @@ export function useModels() {
   return { query, models, selected, preferredModel, choose: setPreferredModel };
 }
 
-export function ModelSelect({ state }: { state: ReturnType<typeof useModels> }) {
+export function ModelSelect({ state, onChange }: { state: ReturnType<typeof useModels>; onChange?: () => void }) {
   const { query, models, selected, preferredModel, choose } = state;
   if (query.isPending) return <p role="status">Cargando modelos…</p>;
   if (query.isError) return <button type="button" onClick={() => query.refetch()}>Reintentar carga de modelos</button>;
@@ -26,7 +26,10 @@ export function ModelSelect({ state }: { state: ReturnType<typeof useModels> }) 
     <div>
       <label className="block text-sm font-medium">Modelo de IA
         <select className="mt-1 block w-full rounded-md border border-input bg-card p-2" value={selected ? id(selected) : ""}
-          onChange={event => choose(event.target.value)}>
+          onChange={event => {
+            onChange?.();
+            choose(event.target.value);
+          }}>
           <option value="" disabled>Elige un modelo</option>
           {models.map(m => <option key={id(m)} value={id(m)}>
             {m.provider === "ollama" ? "Ollama · local" : "OpenAI · externo"} · {m.model}
