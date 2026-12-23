@@ -43,9 +43,16 @@ jobs:
           }
           node deploy/windows/smoke.mjs $installed
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $library = Join-Path $env:USERPROFILE '.attainment-web'
+          New-Item -ItemType Directory -Force $library | Out-Null
+          $libraryProbe = Join-Path $library 'keep.txt'
+          $userProbe = Join-Path $installed 'keep.txt'
+          Set-Content $libraryProbe 'library'
+          Set-Content $userProbe 'user file'
           $uninstaller = Start-Process (Join-Path $installed 'Desinstalar.exe') -ArgumentList '/S' -Wait -PassThru
           if ($uninstaller.ExitCode -ne 0) { exit $uninstaller.ExitCode }
           if (Test-Path (Join-Path $installed 'node.exe')) { throw 'Uninstall left the runtime behind.' }
+          if (!(Test-Path $libraryProbe) -or !(Test-Path $userProbe)) { throw 'Uninstall removed user files.' }
       - uses: actions/upload-artifact@v4
         with:
           name: Attainment-Windows-x64
