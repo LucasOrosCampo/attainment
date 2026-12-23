@@ -76,3 +76,13 @@ curl http://127.0.0.1:3000/api/categories
 ```
 
 El perfil local guarda los datos en `~/.attainment-web/attainment.db`. Consulta la [configuración de los hosts](hosts/), el [contrato HTTP](api/), las [migraciones](infrastructure/) y el [empaquetado de Sites](deploy/).
+
+### IA en el servidor Node
+
+En Ajustes puedes elegir y guardar un modelo para este navegador. Si el modelo guardado desaparece del catálogo, tendrás que elegir otro. El catálogo muestra los modelos configurados en el servidor. El límite de dos generaciones simultáneas se aplica desde antes de leer el documento.
+
+* Para uso local, inicia Ollama con `OLLAMA_NO_CLOUD=1` en el proceso **de Ollama** y ejecuta `ollama pull qwen2.5:7b`. Attainment consulta el servicio de confianza en 127.0.0.1:11434. Define `OLLAMA_MODELS` en el servidor de Attainment para sustituir ese modelo por una lista separada por comas. Una cadena vacía desactiva Ollama.
+* Para activar OpenAI configura tanto `OPENAI_MODELS=gpt-4o-mini` como `OPENAI_API_KEY` en el servidor. Usa modelos compatibles con Chat Completions y JSON. No uses variables VITE_ para claves. Cada generación externa necesita autorización y puede tener coste. El servidor solicita store=false. Se aplican las políticas de retención del proveedor.
+* Reinicia el host tras cambiar variables. Sites no configura IA por defecto. En cloud las credenciales se comparten entre los usuarios autorizados del servidor. Configura límites de gasto y de peticiones antes de abrir el acceso.
+
+El servidor valida modelo y permisos y envía solo las páginas elegidas como texto, con su numeración, junto a instrucciones fijas. Confía únicamente en un servicio Ollama administrado por ti. La comprobación de modelos instalados no puede garantizar la conducta del servicio. No hay redirecciones ni cambio automático de proveedor. Se admiten dos llamadas simultáneas por proceso, hasta 120 s, 12 000 caracteres de entrada serializada y 128 KiB de respuesta. Divide documentos grandes por páginas. Los reintentos son manuales para evitar repetir cargos. Una cita comprobada no garantiza que la interpretación sea correcta.

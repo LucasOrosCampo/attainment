@@ -1,3 +1,4 @@
+import type { AiProvider } from "@attainment/core/ai";
 import { documentActions, type DocumentRepository, type PdfStorage, type PdfTextExtractor } from "@attainment/core/documents";
 import { unitActions, type UnitRepository } from "@attainment/core/units";
 import { createApi } from "@attainment/api";
@@ -12,9 +13,11 @@ export function composeApi(
     documents: DocumentRepository; pdfs?: PdfStorage; extractor?: PdfTextExtractor;
   },
   identify: Identify,
+  ai?: AiProvider,
 ) {
   const resolveIdentity = resolveUser(repositories.users);
   return createApi({
+    ai,
     async resolveCurrentUser(request) {
       const identity = await identify(request);
       return identity ? resolveIdentity(identity) : null;

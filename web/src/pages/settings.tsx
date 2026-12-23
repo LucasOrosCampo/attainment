@@ -1,3 +1,4 @@
+import { ModelSelect, useModels } from "@/components/ai-model";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { usePreferences } from "@/preferences";
@@ -9,6 +10,7 @@ const themes = [
 ] as const;
 
 export function Settings() {
+  const models = useModels();
   const { theme, setTheme, collapsed, setCollapsed } = usePreferences();
 
   return (
@@ -31,6 +33,11 @@ export function Settings() {
         <input type="checkbox" className="size-5 shrink-0 accent-primary"
           checked={collapsed} onChange={event => setCollapsed(event.target.checked)} />
       </label>
+      <section className="space-y-3 border-t pt-6">
+        <h2 className="text-lg font-semibold">Inteligencia artificial</h2>
+        <ModelSelect state={models} />
+        <p className="text-sm text-muted-foreground">Preferencia de este navegador. Ollama necesita el modelo instalado en el servidor. OpenAI requiere autorización en cada generación y puede generar costes.</p>
+      </section>
     </Card>
   );
 }
