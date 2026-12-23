@@ -1,3 +1,4 @@
+import { deckDto } from "@attainment/contracts/cards";
 import { cardRoutes } from "./cards.ts";
 import type { cardActions } from "@attainment/core/cards";
 import { documentRoutes } from "./documents.ts";
@@ -70,6 +71,7 @@ export function createApi(deps: Dependencies) {
   });
   app.route("/api/categories/:categoryId/units", unitRoutes(deps.units));
   app.route("/api/categories/:categoryId/units/:unitId/documents", documentRoutes(deps.documents));
+  app.get("/api/cards", async c => c.json(deckDto.array().parse(await deps.cards?.decks(c.get("ownerId")) ?? [])));
   if (deps.cards) app.route("/api/categories/:categoryId/units/:unitId/cards", cardRoutes(deps.cards));
   return app;
 }

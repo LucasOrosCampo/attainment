@@ -168,7 +168,7 @@ test("two Node processes upgrade a local library once and preserve ownership", a
   const check = new DatabaseSync(join(directory, "attainment.db"), { readOnly: true });
   try {
     const rows = check.prepare("SELECT created_at FROM __drizzle_migrations ORDER BY created_at").all();
-    expect(rows.map(row => row.created_at)).toEqual(entries.map((entry: { when: number }) => entry.when));
+    expect(rows.map(row => row.created_at)).toEqual(entries.map((entry: { when: number }) => entry.when).sort((a: number, b: number) => a - b));
   } finally {
     check.close();
   }

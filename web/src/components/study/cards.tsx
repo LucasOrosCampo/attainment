@@ -1,36 +1,49 @@
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Layers } from "lucide-react";
-import { saveCards, type Batch, type StudyCard } from "@attainment/contracts/cards";
+import { saveCards, type Batch, type CardChange, type StudyCard } from "@attainment/contracts/cards";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { DocumentLocation } from "@/lib/document-cache";
 import { cardKey } from "@/lib/cards";
 import { useStudyWrite } from "@/lib/study";
 import { downloadDeck } from "@/lib/anki";
+import { CardEditor, type EditStart } from "./card-editor";
 import { Generator } from "./generator";
+import { Review, status } from "./review";
 
-type Write = { batch: Batch } | { remove: string };
+type Write = { batch: Batch } | { remove: string } |
+  { manual: Pick<StudyCard, "id" | "front" | "back"> } | { id: string; change: CardChange };
+const isEdit = (write: Write) => "manual" in write || ("change" in write && write.change.action === "edit");
+const isReview = (write: Write) => "change" in write && (write.change.action === "grade" || write.change.action === "undo");
 
 export function Cards({ location, title }: { location: DocumentLocation; title: string }) {
   const client = useRouter().options.context.cards;
   const key = cardKey(location);
+  const cache = useQueryClient();
   const query = useQuery({ queryKey: key, queryFn: ({ signal }) => client.list(location, signal) });
   const cards = query.data ?? [];
   const write = useStudyWrite<StudyCard, Write>(key, async action => {
     if ("batch" in action) return client.save(location, action.batch);
+    if ("manual" in action) return client.manual(location, action.manual);
+    if ("change" in action) return client.change(location, action.id, action.change);
     await client.remove(location, action.remove);
     return action.remove;
+  }, {
+    revalidate: action => !isReview(action),
+    accept: (current, incoming) => incoming.version >= current.version,
   });
   const [creating, create] = useState(false);
   const [batch, preview] = useState<Batch>();
+  const [editor, edit] = useState<EditStart>();
   const valid = saveCards.safeParse(batch);
 
   return <section id="tarjetas" className="space-y-4 [overflow-wrap:anywhere]">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-xl font-semibold">Tarjetas de memoria · {cards.length}</h2>
       <div className="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={write.isPending} onClick={() => edit({ id: crypto.randomUUID(), front: "", back: "" })}>Nueva tarjeta</Button>
         {!!cards.length && <Button variant="outline" onClick={() => downloadDeck(cards, title)}><Download /> Exportar a Anki</Button>}
         <Button variant="outline" disabled={write.isPending} onClick={() => { create(!creating); preview(undefined); }}>
           <Layers /> {creating ? "Descartar" : "Crear con IA"}
@@ -38,7 +51,27 @@ export function Cards({ location, title }: { location: DocumentLocation; title: 
       </div>
     </header>
     {query.isError && <Button variant="outline" onClick={() => query.refetch()}>Reintentar carga de tarjetas</Button>}
-    {write.error && <p role="alert">{write.error.message}</p>}
+    {write.error && write.variables && !isReview(write.variables) && !isEdit(write.variables) && <p role="alert">{write.error.message}</p>}
+    {editor && <CardEditor key={editor.id}
+      initial={editor}
+      current={cards.find(card => card.id === editor.id)}
+      busy={write.isPending}
+      refresh={() => query.refetch({ cancelRefetch: false })}
+      save={(draft, version) => write.mutateAsync(version === undefined ? { manual: draft } : {
+        id: draft.id, change: { action: "edit", front: draft.front, back: draft.back, version },
+      })}
+      close={() => edit(undefined)}
+    />}
+    <Review cards={cards} location={location} client={client} busy={write.isPending}
+      change={async (id, change) => {
+        const result = await write.mutateAsync({ id, change });
+        if (typeof result === "string" || !result[0]) throw new Error("No se pudo registrar la valoración.");
+        return result[0];
+      }}
+      refresh={async () => !(await query.refetch()).isError}
+      reconcile={latest => cache.setQueryData<StudyCard[]>(key, previous => previous?.map(card =>
+        card.id === latest.id && card.version < latest.version ? latest : card))}
+    />
     {creating && !batch && <Generator location={location} label="Generar tarjetas" generate={async (selection, signal) => {
       const result = await client.preview(location, selection, signal);
       if (!signal.aborted) preview({ documentId: selection.documentId, cards: result.map(card => ({ ...card, id: crypto.randomUUID() })) });
@@ -68,7 +101,17 @@ export function Cards({ location, title }: { location: DocumentLocation; title: 
       {cards.map(card => <article key={card.id} className="mt-4 space-y-2 border-t pt-4">
         <h3 className="font-semibold">{card.front}</h3>
         <p>{card.back}</p>
-        <p className="text-sm text-muted-foreground">{card.document} · Pág. {card.page} · «{card.quote}»</p>
+        {!!card.page && <p className="text-sm text-muted-foreground">{card.document} · Pág. {card.page} · «{card.quote}»</p>}
+        <p className="text-sm">{status(card)} · {card.reviews} repasos · {card.lapses} olvidos</p>
+        <Button variant="ghost" disabled={write.isPending} onClick={() => edit({ id: card.id, version: card.version, front: card.front, back: card.back })}>Editar tarjeta</Button>
+        <Button variant="ghost" disabled={write.isPending} onClick={() => write.mutate({
+          id: card.id, change: { version: card.version, action: card.suspended ? "resume" : "suspend" },
+        })}>{card.suspended ? "Reactivar" : "Suspender"}</Button>
+        <Button variant="ghost" disabled={write.isPending} onClick={() => {
+          if (confirm("¿Reiniciar el progreso de esta tarjeta?")) write.mutate({
+            id: card.id, change: { action: "reset", version: card.version },
+          });
+        }}>Reiniciar progreso</Button>
         <Button variant="ghost" disabled={write.isPending} onClick={() => {
           if (confirm("¿Eliminar esta tarjeta?")) write.mutate({ remove: card.id });
         }}>Eliminar tarjeta</Button>

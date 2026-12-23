@@ -1,6 +1,8 @@
-import { expect, test } from "vitest";
+import { changeCard } from "../core/cards/review.ts";
+import { expect, test, vi } from "vitest";
 import { quote, setupStudy } from "./study-fixture.ts";
 import { ankiText } from "../web/src/lib/anki.ts";
+import { cardDto, reviewEstimate } from "@attainment/contracts/cards";
 
 const item = { front: "¿Qué bombea el corazón?", back: "Sangre", page: 1, quote };
 
@@ -89,4 +91,73 @@ test("retries after partial or total deletion cannot restore cards, even after r
   expect((await remove(fresh.cards[0].id)).status).toBe(204);
   expect((await call("/documents/" + selection.documentId, undefined, false, "DELETE")).status).toBe(204);
   expect((await call("", undefined, false, "DELETE")).status).toBe(204);
+});
+
+test("FSRS grades are atomic, due-based and reversible, even from two tabs", async ({ onTestFinished }) => {
+  const { call, close } = await setupStudy([]);
+  onTestFinished(close);
+  const card = { front: "Pregunta", back: "Respuesta", id: crypto.randomUUID() };
+  const path = "/cards/" + card.id;
+  const grade = { action: "grade", version: 0, grade: 1 };
+  expect((await call("/cards/manual", card)).status).toBe(201);
+  expect(await (await call("/api/cards")).json()).toMatchObject([{ total: 1, due: 1 }]);
+  expect(await (await call("/api/cards", undefined, true)).json()).toEqual([]);
+  expect((await call(path, grade, true)).status).toBe(404);
+  expect((await call(path, { ...grade, grade: 5 })).status).toBe(400);
+  const both = await Promise.all([call(path, grade), call(path, grade)]);
+  expect(both.map(r => r.status).sort()).toEqual([200, 409]);
+  expect(await (await call("/cards")).json()).toMatchObject([{ reviews: 1, version: 1, undo: true }]);
+  expect((await call(path, { ...grade, version: 1 })).status).toBe(409);
+  expect(await (await call(path, { action: "undo", version: 1 })).json()).toMatchObject([{ due: 0, reviews: 0 }]);
+  expect((await call(path, { action: "suspend", version: 2 })).status).toBe(200);
+  expect((await call(path, { ...grade, version: 3 })).status).toBe(409);
+  expect((await call(path, { action: "resume", version: 3 })).status).toBe(200);
+  expect((await call(path, { ...grade, grade: 4, version: 4 })).status).toBe(200);
+  expect(await (await call("/api/cards")).json()).toMatchObject([{ total: 1, due: 0 }]);
+  expect(await (await call(path, { action: "edit", version: 5, front: "P", back: "R" })).json())
+    .toMatchObject([{ front: "P", reviews: 1 }]);
+  expect(await (await call(path, { action: "reset", version: 6 })).json()).toMatchObject([{ due: 0, reviews: 0 }]);
+});
+
+
+test("a learning step matures, survives serialization, and undo restores its exact previous due date", () => {
+  const card = { ...item, id: "c", document: "test", suspended: false, version: 0, progress: null };
+  const reviewed = changeCard(card, { action: "grade", version: 0, grade: 3 }, 100000)!;
+  const later = reviewed.progress!.current.due;
+  expect(later).toBeGreaterThan(100000);
+  const next = changeCard(JSON.parse(JSON.stringify(reviewed)), { action: "grade", version: 1, grade: 3 }, later)!;
+  expect(next.progress!.current.reps).toBe(2);
+  expect(next.progress!.current.due).toBeGreaterThan(later);
+  const undone = changeCard(next, { action: "undo", version: 2 }, later)!;
+  expect(undone.progress!.current).toEqual(reviewed.progress!.current);
+});
+
+test("the active review estimate is scoped, recalculated at request time and absent from the deck", async ({ onTestFinished }) => {
+  const { call, close } = await setupStudy([]);
+  onTestFinished(close);
+  const id = crypto.randomUUID();
+  const path = "/cards/" + id;
+  expect((await call("/cards/manual", { id, front: "Pregunta", back: "Respuesta" })).status).toBe(201);
+  const clock = vi.spyOn(Date, "now");
+  try {
+    clock.mockReturnValue(2000000000000);
+    const first = await (await call(path, { action: "grade", version: 0, grade: 4 })).json();
+    expect(first).not.toContainEqual(expect.objectContaining({ intervals: expect.anything() }));
+    const [{ due }] = cardDto.array().parse(first);
+    expect((await call(path + "/estimate", undefined, true)).status).toBe(404);
+    expect(reviewEstimate.parse(await (await call(path + "/estimate")).json()).intervals).toBeNull();
+    clock.mockReturnValue(due);
+    const early = reviewEstimate.parse(await (await call(path + "/estimate")).json());
+    const lateTime = due + 30 * 24 * 60 * 60 * 1000;
+    clock.mockReturnValue(lateTime);
+    const late = reviewEstimate.parse(await (await call(path + "/estimate")).json());
+    expect(late.card.version).toBe(1);
+    expect(late.intervals?.[2]).not.toBe(early.intervals?.[2]);
+    const marked = await (await call(path, { action: "grade", version: late.card.version, grade: 3 })).json();
+    expect(cardDto.array().parse(marked)[0].due - lateTime).toBe(late.intervals?.[2]);
+    const rows = await (await call("/cards")).json();
+    expect(rows).not.toContainEqual(expect.objectContaining({ intervals: expect.anything() }));
+  } finally {
+    clock.mockRestore();
+  }
 });

@@ -15,6 +15,14 @@ export function unitUrl({ categoryId, unitId }: DocumentLocation) {
   return "/api/categories/" + encodeURIComponent(categoryId) + "/units/" + encodeURIComponent(unitId);
 }
 
+export class StudyRequestError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export async function request(url: string, method = "GET", data?: unknown, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(url, {
     method, signal, headers: data ? { "content-type": "application/json" } : {}, body: JSON.stringify(data),
@@ -24,8 +32,9 @@ export async function request(url: string, method = "GET", data?: unknown, signa
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(messages[body?.error] ?? (response.status === 409
-      ? "El contenido ha cambiado. Actualiza la página." : "No se pudo completar la operación. Vuelve a intentarlo."));
+    const message = messages[body?.error] ?? (response.status === 409
+      ? "El contenido ha cambiado. Actualiza la página." : "No se pudo completar la operación. Vuelve a intentarlo.");
+    throw new StudyRequestError(message, response.status);
   }
   return response.status === 204 ? undefined : response.json();
 }

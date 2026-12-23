@@ -52,6 +52,9 @@ export const cards = sqliteTable("cards", {
   back: text().notNull(),
   page: integer().notNull(),
   quote: text().notNull(),
+  version: integer().notNull().default(0),
+  suspended: integer({ mode: "boolean" }).notNull().default(false),
+  progress: text({ mode: "json" }).$type<import("@attainment/core/cards").Progress>(),
 }, table => [index("cards_unit").on(table.unitId)]);
 
 // Keep only consumed IDs after deletion. Removing the unit also removes these records.

@@ -59,3 +59,23 @@ test("the card provenance migration preserves cards from the earlier schema", as
   ]);
   expect(await db.all("PRAGMA foreign_key_check")).toEqual([]);
 });
+
+test("upgrading the earlier FSRS branch applies the missing document migrations without losing reviews", async ({ onTestFinished }) => {
+  const db = drizzle(":memory:");
+  onTestFinished(() => db.$client.close());
+  await seed(db);
+  const migrations = readMigrationFiles({ migrationsFolder: "infrastructure/persistence/migrations" });
+  const review = migrations.find(migration => migration.folderMillis === 1797978477606)!;
+  await migrate(db, [...migrations.slice(0, 6), review]);
+  await db.run("INSERT INTO units (id, category_id, title, position) VALUES ('unit', 'c1', 'Corazón', 0)");
+  await db.run(`
+    INSERT INTO cards (id, unit_id, document, front, back, page, quote, version, suspended, progress)
+    VALUES ('card', 'unit', 'Apuntes', 'Pregunta', 'Respuesta', 1, 'Texto original', 2, 1, '{"current":{"due":123}}')
+  `);
+  await migrate(db, migrations);
+  expect(await db.all("SELECT id, document_id, version, suspended, progress FROM cards")).toEqual([
+    { id: "card", document_id: null, version: 2, suspended: 1, progress: '{"current":{"due":123}}' },
+  ]);
+  await db.run("DELETE FROM cards WHERE id = 'card'");
+  expect(await db.all("SELECT id, unit_id FROM deleted_card_ids")).toEqual([{ id: "card", unit_id: "unit" }]);
+});

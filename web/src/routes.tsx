@@ -44,7 +44,7 @@ const unitRoute = createRoute({ getParentRoute: () => rootRoute, path: unitPath,
 const sectionRoutes = upcoming.map(section => createRoute({
   getParentRoute: () => rootRoute,
   path: section.path,
-  component: () => <SectionPage section={section} />,
+  component: section.path === "/tarjetas" ? lazyRouteComponent(() => import("@/pages/decks")) : () => <SectionPage section={section} />,
 }));
 
 const settingsRoute = createRoute({

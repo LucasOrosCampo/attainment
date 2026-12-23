@@ -92,3 +92,9 @@ El servidor valida modelo y permisos y envía solo las páginas elegidas como te
 En la unidad, abre **Crear con IA**, elige documento, modelo, páginas y cantidad. Comprueba el anverso, el reverso y la cita de cada propuesta. Puedes editarla o descartarla antes de guardar. La unidad conserva las tarjetas con una copia del nombre y la cita aunque elimines el PDF.
 
 **Exportar a Anki** descarga texto UTF-8 tabulado. En Anki de escritorio, abre Archivo → Importar y conserva la columna GUID como identificador de nota. Asigna las otras dos columnas al anverso y al reverso, con HTML desactivado. Elige el tipo Básico si tu instalación traduce el tipo Basic. Al importar de nuevo con la opción de actualizar notas existentes, Anki reconoce cada nota por su identificador, incluso si comparte pregunta con otra. El archivo incluye el contenido de las tarjetas. El historial de repasos y los PDF se quedan en Attainment.
+
+### Repaso espaciado
+
+La sección Tarjetas reúne los mazos de tus unidades. También puedes crear tarjetas a mano sin IA. **Repasar ahora** abre las pendientes y las nuevas. Muestra la respuesta con Espacio, luego valora el recuerdo con 1 (Otra vez), 2 (Difícil), 3 (Bien) o 4 (Fácil). El servidor usa FSRS sin variación aleatoria para calcular el próximo repaso y guarda cada valoración al momento. Cada sesión recoge las tarjetas disponibles al empezar. Las que vuelvan a vencer estarán en la siguiente sesión. Puedes deshacer la última valoración durante la sesión. La práctica libre mantiene las fechas.
+
+Las tarjetas suspendidas conservan el progreso. Reiniciarlo devuelve la tarjeta al estado de nueva. Los cambios de contenido conservan el historial de programación. El repaso es independiente de Anki de escritorio y no sincroniza con AnkiWeb.
